@@ -1056,8 +1056,7 @@
 
 /* 保存入口：用户资料页、分类编辑页、新增分类/标签页的原生提交按钮都排在长表单最底部，
  * 由 eva-embed.js 的 initFormActions 收起（只是不显示、不移除，按回车的隐式提交仍走它），
- * 换成一上一下两个入口——标题行右侧的吸顶按钮，和表单一有改动才升起的底部保存条。
- * 两者都位于 .eva-embed-root 之外，因此自带用到的设计令牌。 */
+ * 统一换成常驻底部的操作栏；操作栏位于 .eva-embed-root 之外，因此自带用到的设计令牌。 */
 /* 选择器要压过 WP 自己的 `.wp-core-ui .button`（同为两级 class），故多带一个元素名。 */
 .eva-submit-native,
 .wp-core-ui input.eva-submit-native {
@@ -1066,30 +1065,10 @@
 
 /* 按钮一收起，原生那段 <p class="submit"> 就只剩间距（新增分类页里还留着 tags.js 用的 spinner），
  * 压平它，表单底部不至于空出一大块。分类编辑页那格不动：里面还有「删除」链接。 */
-#your-profile > p.submit,
-#addtag > p.submit {
+.eva-savebar-on #your-profile > p.submit,
+.eva-savebar-on #addtag > p.submit {
   padding: 0;
   margin: 0;
-}
-
-/* 浮动按钮后面的清除块：资料页靠 hr.wp-header-end 清浮动，分类编辑页没有这条 hr，统一补一个。 */
-.eva-submit-clear {
-  clear: both;
-}
-
-.eva-sticky-submit {
-  --eva-radius: 6px;
-  --eva-ease: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-  float: right;
-  /* 上边距对齐标题行里的切换器；右边留一点空隙，避免贴死右上角「帮助」按钮
-   * （它是 #screen-meta-links 的浮动，会把这里的浮动往左挤）。 */
-  margin: 9px 6px 0 10px;
-  /* 表单很长，按钮随页面滚走就没法保存了：吸在管理栏下方跟着滚。
-   * 吸附范围是父元素（.wrap / 新增表单的 .form-wrap），正好覆盖整页；
-   * z-index 压在正文之上、又低于字段自己的浮层。 */
-  position: sticky;
-  top: 42px;
-  z-index: 10;
 }
 
 .eva-submit-btn {
@@ -1129,12 +1108,13 @@
     0 2px 10px color-mix(in srgb, var(--eva-primary) 38%, transparent);
 }
 
-/* 新增分类/标签那一栏挂的是表单自己的 h2，没有管理区标题行那圈上边距，按钮跟着往上收。 */
-#col-left .form-wrap > .eva-sticky-submit {
-  margin: 0 0 0 10px;
+.eva-submit-btn:disabled {
+  opacity: .55;
+  cursor: default;
+  box-shadow: none;
 }
 
-/* 底部保存条：表单一有改动就升起来（.is-on），改回原样或保存完又落回去。
+/* 底部操作栏常驻，未修改时也保留保存入口。
  * 左边缘避开 WP 左侧菜单：菜单收起时 36px，窄屏时整条通栏。
  * z-index 取 9989——压在 WP 侧边菜单（9990）之下，也远低于字段自己的浮层（选择器、取色板…），
  * 底部字段的下拉照常盖在它上面。 */
@@ -1149,30 +1129,41 @@
   right: 0;
   bottom: 0;
   z-index: 9989;
-  padding: 11px 22px;
+  padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  background: color-mix(in srgb, var(--eva-surface) 92%, transparent);
-  backdrop-filter: blur(10px);
+  background: var(--eva-surface);
   border-top: 1px solid var(--eva-border);
-  box-shadow: 0 -6px 22px rgba(31, 35, 48, .1);
-  /* 没改动时整条落到视口外，且不吃点击。 */
-  transform: translateY(120%);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform var(--eva-ease), opacity var(--eva-ease);
-}
-
-.eva-savebar.is-on {
-  transform: none;
-  opacity: 1;
-  pointer-events: auto;
+  box-shadow: 0 -3px 16px rgba(31, 35, 48, .06);
 }
 
 .eva-savebar-inner {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.eva-savebar-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 5px 16px;
+}
+
+.eva-savebar-title {
+  color: #3c434a;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.eva-savebar .eva-submit-btn {
+  flex: none;
+  min-width: 104px;
+  height: 36px;
+  box-shadow: none;
 }
 
 .eva-savebar-tip {
@@ -1181,19 +1172,24 @@
   gap: 6px;
   color: var(--eva-text-sub);
   font-size: 12.5px;
-  line-height: 1;
+  line-height: 1.5;
 }
 
-.eva-savebar-tip i {
-  font-size: 15px;
-  font-style: normal;
-  line-height: 1;
+.eva-savebar.is-dirty .eva-savebar-tip {
   color: var(--eva-primary);
 }
 
-/* 保存条是固定定位，会盖住正文最底部一条；升起时给正文补出等高的下边距。 */
+/* 在 WP 原有的页脚空间外额外预留操作栏高度，滚动定位和键盘聚焦也避开它。 */
+.eva-savebar-on {
+  scroll-padding-bottom: calc(var(--eva-savebar-height, 60px) + 16px);
+}
+
 .eva-savebar-on #wpbody-content {
-  padding-bottom: 72px;
+  padding-bottom: calc(65px + var(--eva-savebar-height, 60px));
+}
+
+.eva-savebar-on #wpfooter {
+  bottom: var(--eva-savebar-height, 60px);
 }
 
 /* 左侧菜单收起（手动折叠 / 窄屏自动折叠）时只剩 36px。 */
@@ -1207,27 +1203,19 @@ body.folded .eva-savebar {
   }
 }
 
-/* 窄屏放不下标题行，浮动会让按钮跟表单第一个小标题并排；改成独占一行、靠右。
- * 同一档宽度下 WP 的菜单改为抽屉式，保存条通栏。 */
+/* WP 的窄屏菜单改为抽屉式，操作栏通栏，左侧提示允许换行。 */
 @media (max-width: 782px) {
-  .eva-sticky-submit {
-    display: block;
-    float: none;
-    margin: 12px 0 0;
-    text-align: right;
-    top: 56px;
-  }
-
-  .eva-savebar {
+  .eva-savebar,
+  body.folded .eva-savebar,
+  body.auto-fold .eva-savebar {
     left: 0;
-    padding: 10px 14px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
   }
-}
 
-/* WP 在这个宽度以下不再固定管理栏，它会随页面滚走，按钮就贴视口顶部。 */
-@media (max-width: 600px) {
-  .eva-sticky-submit {
-    top: 10px;
+  .eva-savebar-status {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
   }
 }
 
@@ -4458,6 +4446,10 @@ body.eva-fullscreen #wpbody-content {
   color: var(--eva-text-mute);
   text-align: center;
 }
+
+/* Portal 不再依赖 #eva-app / 嵌入式根节点的盒模型作用域。 */
+.eva-is-lightbox,
+.eva-is-lightbox * { box-sizing: border-box; }
 
 .eva-is-lightbox {
   position: fixed;

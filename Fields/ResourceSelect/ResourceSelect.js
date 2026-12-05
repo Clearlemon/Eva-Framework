@@ -40,6 +40,7 @@
     return value || 'post,page';
   }
   var ResourceSelect = {
+    mixins: [window.EvaFloatingPanel],
     props: ['field', 'modelValue'],
     emits: ['update:modelValue'],
 
@@ -52,7 +53,8 @@
         selected: [],
         error: '',
         timer: null,
-        dragIndex: null
+        dragIndex: null,
+        collapsed: {}
       };
     },
     computed: {
@@ -99,6 +101,21 @@
         return this.isMultiple && this.field.sortable !== false;
       },
 
+      isTree: function () {
+        return this.resource === 'terms' && this.items.some(function (item) { return item.hierarchical; });
+      },
+
+      visibleItems: function () {
+        if (!this.isTree) { return this.items; }
+        var hiddenDepth = null;
+        var self = this;
+        return this.items.filter(function (item) {
+          if (hiddenDepth !== null && item.depth > hiddenDepth) { return false; }
+          hiddenDepth = self.collapsed[String(item.value)] ? item.depth : null;
+          return true;
+        });
+      },
+
       triggerLabel: function () {
         if (this.isMultiple) {
           return this.selected.length ? '' : text(this.field.placeholder || '请选择');
@@ -121,8 +138,19 @@
     methods: {
       text: text,
 
+      toggleBranch: function (item) {
+        var key = String(item.value);
+        this.collapsed = Object.assign({}, this.collapsed, { [key]: !this.collapsed[key] });
+      },
+
+      branchKey: function (event, item) {
+        if (!this.isTree || !item.has_children || !['ArrowLeft', 'ArrowRight'].includes(event.key)) { return; }
+        event.preventDefault();
+        this.collapsed = Object.assign({}, this.collapsed, { [String(item.value)]: event.key === 'ArrowLeft' });
+      },
+
       onDocDown: function (event) {
-        if (this.open && this.$el && !this.$el.contains(event.target)) {
+        if (this.open && !this.containsFloatingTarget(event.target)) {
           this.close();
         }
       },
@@ -179,6 +207,7 @@
         this.query = '';
         this.items = [];
         this.error = '';
+        this.collapsed = {};
       },
 
       clear: function () {
@@ -194,6 +223,7 @@
         this.cancelSearch();
         this.items = [];
         this.error = '';
+        this.collapsed = {};
         this.timer = setTimeout(this.runSearch, 220);
       },
 
@@ -209,6 +239,9 @@
         params.set('nonce', cfg().nonce || '');
         params.set('resource', this.resource);
         params.set('limit', this.field.limit || 20);
+        if (this.resource === 'terms' && this.field.hierarchical !== false) {
+          params.set('hierarchical', '1');
+        }
         if (this.field.post_type || this.field.postType) {
           params.set('post_type', normalizeTypes(this.field.post_type || this.field.postType));
         }
@@ -350,7 +383,7 @@
     template: [
       "<div class=\"eva-resource-select\" :class=\"{'is-open':open,'is-disabled':field.disabled,'is-multiple':isMultiple}\">",
       "<div class=\"eva-resource-trigger-wrap\">",
-      "<button type=\"button\" class=\"eva-resource-trigger\" :disabled=\"field.disabled\" @click=\"openMenu\">",
+      "<button type=\"button\" ref=\"trigger\" class=\"eva-resource-trigger\" :aria-expanded=\"open\" :disabled=\"field.disabled\" @click=\"openMenu\">",
       "<span v-if=\"!isMultiple\" :class=\"{'is-placeholder':!selected.length && !values.length}\">{{triggerLabel}}</span>",
       "<span v-else-if=\"!selected.length\" class=\"is-placeholder\">{{triggerLabel}}</span>",
       "<span v-else class=\"eva-resource-tags\">",
@@ -368,8 +401,9 @@
       "</i>",
       "</button>",
       "</div>",
+      "<teleport :to=\"floatingTarget\"><div ref=\"floating\" class=\"eva-floating-panel\" :style=\"floatingStyle\">",
       "<transition v-bind=\"field.motion || { css: false }\">",
-      "<div v-show=\"open\" class=\"eva-resource-panel\">",
+      "<div v-show=\"open\" ref=\"panel\" class=\"eva-resource-panel\">",
       "<div class=\"eva-resource-search\">",
       "<i class=\"ri-search-line\">",
       "</i>",
@@ -379,9 +413,11 @@
       "<div key=\"hint\" v-if=\"query.trim().length < minChars && !items.length\" class=\"eva-resource-empty\">至少输入 {{minChars}} 个字符</div>",
       "<div key=\"loading\" v-else-if=\"loading\" class=\"eva-resource-empty\">搜索中…</div>",
       "<div key=\"error\" v-else-if=\"error\" class=\"eva-resource-empty\">{{error}}</div>",
-      "<ul key=\"results\" v-else-if=\"items.length\" class=\"eva-resource-list\">",
+      "<ul key=\"results\" v-else-if=\"items.length\" class=\"eva-resource-list\" :class=\"{'is-tree':isTree}\" :role=\"isTree ? 'tree' : 'listbox'\" :aria-multiselectable=\"isMultiple\">",
       "<transition-group v-bind=\"field.motion || { css: false }\" :appear=\"!!field.motion\">",
-      "<li data-menu-motion-row v-for=\"item in items\" :key=\"item.value\" :class=\"{'is-selected':isSelected(item)}\" @click=\"pick(item)\">",
+      "<li data-menu-motion-row v-for=\"item in visibleItems\" :key=\"item.value\" :class=\"{'is-selected':isSelected(item)}\" :style=\"isTree ? {paddingInlineStart:(8 + item.depth * 16)+'px'} : null\" :role=\"isTree ? 'treeitem' : 'option'\" :aria-level=\"isTree ? item.depth + 1 : undefined\" :aria-selected=\"isSelected(item)\" :aria-expanded=\"isTree && item.has_children ? !collapsed[String(item.value)] : undefined\" tabindex=\"0\" @click=\"pick(item)\" @keydown.enter.self.prevent=\"pick(item)\" @keydown.space.self.prevent=\"pick(item)\" @keydown.self=\"branchKey($event,item)\">",
+      "<button v-if=\"isTree && item.has_children\" type=\"button\" class=\"eva-resource-branch\" :aria-label=\"(collapsed[String(item.value)] ? '展开' : '折叠') + item.label\" :aria-expanded=\"!collapsed[String(item.value)]\" @click.stop=\"toggleBranch(item)\"><i :class=\"collapsed[String(item.value)] ? 'ri-arrow-right-s-line' : 'ri-arrow-down-s-line'\" aria-hidden=\"true\"></i></button>",
+      "<i v-else-if=\"isTree\" class=\"eva-resource-leaf\" aria-hidden=\"true\"></i>",
       "<strong>{{item.label}}</strong>",
       "<span>{{item.meta || item.type || resource}}</span>",
       "</li>",
@@ -391,6 +427,7 @@
       "</transition>",
       "</div>",
       "</transition>",
+      "</div></teleport>",
       "</div>"
     ].join("")
   };

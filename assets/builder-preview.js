@@ -4,7 +4,53 @@
   var menuState = { active: false, location: '', dragging: false, target: '' };
   var selectedStructure = '';
   var widgetState = { active: false, area: '', dragging: false, target: '' };
-  var slotState = { dragging: false, target: '', uid: '', labels: {} };
+  var slotState = { dragging: false, target: '', index: -1, uid: '', labels: {} };
+  var insertMarker = null;
+
+  // 指示线放到页面顶层，不占据插槽布局，避免鼠标命中位置因占位高度反复跳动。
+  function updateInsertMarker() {
+    var target = slotState.dragging && Array.from(document.querySelectorAll('[data-eva-builder-slot]')).find(function (node) {
+      return node.getAttribute('data-eva-builder-slot') === slotState.target;
+    });
+    if (!target || slotState.index < 0) {
+      if (insertMarker) { insertMarker.remove(); insertMarker = null; }
+      return;
+    }
+    var modules = Array.from(target.querySelectorAll('[data-eva-builder-module]')).filter(function (node) {
+      return node.closest('[data-eva-builder-slot]') === target;
+    });
+    if (!modules.length) {
+      if (insertMarker) { insertMarker.remove(); insertMarker = null; }
+      return;
+    }
+    var index = Math.min(slotState.index, modules.length);
+    var next = modules[index];
+    var previous = modules[index - 1];
+    var bounds = target.getBoundingClientRect();
+    var y = next ? next.getBoundingClientRect().top : previous.getBoundingClientRect().bottom;
+    if (next && previous) { y = (y + previous.getBoundingClientRect().bottom) / 2; }
+    if (!insertMarker) {
+      insertMarker = document.createElement('div');
+      insertMarker.className = 'eva-builder-insert-marker';
+      insertMarker.setAttribute('aria-hidden', 'true');
+      insertMarker.appendChild(document.createElement('span'));
+      document.body.appendChild(insertMarker);
+    }
+    insertMarker.firstElementChild.textContent = (slotState.uid ? '松开移动组件' : '＋ 松开新增组件') + (index === 0 ? ' · 放在最前' : index === modules.length ? ' · 放在最后' : ' · 插入此处');
+    insertMarker.classList.toggle('is-first', index === 0);
+    insertMarker.style.left = bounds.left + 'px';
+    insertMarker.style.top = Math.max(3, Math.min(window.innerHeight - 3, y)) + 'px';
+    insertMarker.style.width = bounds.width + 'px';
+  }
+
+  window.addEventListener('resize', updateInsertMarker);
+  document.addEventListener('scroll', updateInsertMarker, true);
+  window.addEventListener('pagehide', function () {
+    slotState.dragging = false;
+    updateInsertMarker();
+    window.removeEventListener('resize', updateInsertMarker);
+    document.removeEventListener('scroll', updateInsertMarker, true);
+  });
   var appliedSlotHtml = new WeakMap();
   var modulePointer = null;
   var moduleScrollFrame = 0;
@@ -96,6 +142,7 @@
     document.querySelectorAll('[data-eva-builder-module]').forEach(function (node) {
       node.classList.toggle('eva-builder-module-moving', slotState.dragging && node.getAttribute('data-eva-builder-module') === slotState.uid);
     });
+    updateInsertMarker();
   }
 
   var observedMenuLabels = new WeakSet();
@@ -205,6 +252,7 @@
       document.body.classList.toggle('eva-builder-is-dragging', !!event.data.active);
       slotState.dragging = !!event.data.active && !!event.data.moduleType && !event.data.widgetDragging;
       slotState.target = slotState.dragging ? String(event.data.slot || '') : '';
+      slotState.index = slotState.dragging && Number.isInteger(event.data.index) ? event.data.index : -1;
       slotState.uid = slotState.dragging ? String(event.data.uid || '') : '';
       if (!slotState.dragging && modulePointer && modulePointer.active) { finishModulePointer('cancel', false); }
       updateSlots();

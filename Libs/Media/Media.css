@@ -219,10 +219,33 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--eva-primary) 12%, transparent);
 }
 
-.eva-media.is-uploading {
-  opacity: 0.72;
-  pointer-events: none;
-}
+.eva-media-upload-queue { min-width: 0; border: 1px solid var(--eva-border); border-radius: 8px; background: var(--eva-surface); overflow: hidden; }
+.eva-media-upload-queue > header { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--eva-soft); }
+.eva-media-upload-queue > header strong { color: var(--eva-text); font-size: 12px; font-weight: 600; }
+.eva-media-upload-total, .eva-media-upload-queue > header button { margin-left: auto; white-space: nowrap; }
+.eva-media-upload-total { color: var(--eva-primary); font-size: 11px; }
+.eva-media-upload-queue button { flex: none; padding: 3px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--eva-primary); font: inherit; font-size: 11px; cursor: pointer; }
+.eva-media-upload-queue button:hover { background: var(--eva-primary-050); }
+.eva-media-upload-queue progress { display: block; width: 100%; height: 4px; margin: 4px 0; border: 0; border-radius: 4px; background: var(--eva-soft); accent-color: var(--eva-primary); }
+.eva-media-upload-queue progress::-webkit-progress-bar { border-radius: 4px; background: var(--eva-soft); }
+.eva-media-upload-queue progress::-webkit-progress-value { border-radius: 4px; background: var(--eva-primary); }
+.eva-media-upload-queue progress::-moz-progress-bar { border-radius: 4px; background: var(--eva-primary); }
+.eva-media-upload-queue .eva-media-upload-overall { margin: 0; height: 3px; border-radius: 0; }
+.eva-media-upload-rows { max-height: 244px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.eva-media-upload-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px; box-sizing: border-box; }
+.eva-media-upload-row + .eva-media-upload-row { border-top: 1px solid var(--eva-border); }
+.eva-media-upload-thumb { display: grid; width: 36px; height: 36px; place-items: center; overflow: hidden; border-radius: 5px; background: var(--eva-soft); color: var(--eva-text-mute); font-size: 20px; }
+.eva-media-upload-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.eva-media-upload-info { min-width: 0; }
+.eva-media-upload-info > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: 12px; }
+.eva-media-upload-info strong { min-width: 0; flex: 1 1 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--eva-text); font-size: 12px; font-weight: 500; }
+.eva-media-upload-info span, .eva-media-upload-info small { color: var(--eva-text-mute); font-size: 11px; }
+.eva-media-upload-info small { display: block; overflow-wrap: anywhere; }
+.eva-media-upload-row.is-done > i { color: var(--eva-success, var(--eva-primary)); }
+.eva-media-upload-row.is-error .eva-media-upload-error, .eva-media-upload-row.is-error .eva-media-upload-info span { color: var(--eva-danger); }
+.eva-media-browser-body > .eva-media-upload-queue { margin-bottom: 12px; }
+.eva-media-browser-body:has(> .eva-media-upload-queue) { min-height: 0; }
+.eva-media.is-uploading .eva-media-drop { min-height: 0; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 6px 10px; }
 
 .eva-media-error {
   margin: 0;

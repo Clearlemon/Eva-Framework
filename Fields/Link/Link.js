@@ -14,25 +14,8 @@
     };
   }
 
-  // A body portal must carry the field's theme because it no longer inherits Eva's scope.
-  function pickerTheme(element) {
-    if (!element) {
-      return {};
-    }
-    var computed = window.getComputedStyle(element),
-      style = {};
-    for (var i = 0; i < computed.length; i++) {
-      var name = computed[i];
-      if (name.indexOf('--eva-') === 0) {
-        style[name] = computed.getPropertyValue(name).trim();
-      }
-    }
-    ['color', 'font-family', 'font-size', 'font-weight', 'line-height', 'direction'].forEach(function (name) {
-      style[name] = computed.getPropertyValue(name);
-    });
-    return style;
-  }
   window.EvaFields.link = {
+    mixins: [window.EvaFloatingPanel],
     props: ['field', 'modelValue'],
     emits: ['update:modelValue'],
 
@@ -44,16 +27,12 @@
         internalOpen: false,
         internalTab: 'post',
         internalCustomUrl: '',
-        internalTrigger: null,
-        pickerThemeStyle: {},
-        pickerPosition: {
-          top: 12,
-          left: 12,
-          width: 360
-        }
+        internalTrigger: null
+
       };
     },
     computed: {
+      open: function () { return this.internalOpen; },
 
       value: function () {
         return Object.assign(blank(), this.modelValue && typeof this.modelValue === 'object' ? this.modelValue : {});
@@ -72,24 +51,6 @@
 
       preview: function () {
         return this.field.preview !== false;
-      },
-
-      pickerPanelStyle: function () {
-        return {
-          top: this.pickerPosition.top + 'px',
-          left: this.pickerPosition.left + 'px',
-          width: this.pickerPosition.width + 'px'
-        };
-      },
-
-      pickerBackdropStyle: function () {
-        var height = Math.max(window.innerHeight, document.documentElement.scrollHeight, document.body.scrollHeight);
-        return Object.assign({}, this.pickerThemeStyle, {
-          top: '0px',
-          left: '0px',
-          width: '100vw',
-          height: height + 'px'
-        });
       },
 
       urlValid: function () {
@@ -125,6 +86,7 @@
       },
 
       internalLabel: function () {
+        if (this.value.resource_type === 'custom') { return '自定义链接'; }
         return this.internalTypes[this.value.resource_type] || '未选择站内资源';
       },
 
@@ -156,12 +118,24 @@
     },
 
     mounted: function () {
+      document.addEventListener('mousedown', this.outsidePicker);
       if (this.value.resource_type) {
         this.internalType = this.value.resource_type;
         this.internalTab = this.value.resource_type;
       }
     },
+    beforeUnmount: function () {
+      document.removeEventListener('mousedown', this.outsidePicker);
+    },
     methods: {
+      floatingWidth: function () { return 390; },
+      close: function () { this.closeInternalPicker(); },
+      outsidePicker: function (event) {
+        if (!this.internalOpen || this.containsFloatingTarget(event.target)) return;
+        // 链接面板中的资源下拉也通过 Teleport 挂载。
+        if (event.target.closest('.eva-floating-panel')) return;
+        this.closeInternalPicker();
+      },
 
       visible: function (name) {
         var snake = 'show_' + name,
@@ -181,48 +155,7 @@
         this.internalTab = this.value.resource_type || this.internalType || 'post';
         this.internalCustomUrl = this.value.url || '';
         this.internalTrigger = e && e.currentTarget ? e.currentTarget : null;
-        this.pickerThemeStyle = this.field.picker_portal ? pickerTheme(this.$el || this.internalTrigger) : {};
-        if (this.field.picker_portal && this.internalTrigger) {
-          var r = this.internalTrigger.getBoundingClientRect(),
-            w = Math.max(180, Math.min(390, window.innerWidth - 24)),
-            sx = window.pageXOffset || document.documentElement.scrollLeft || 0,
-            sy = window.pageYOffset || document.documentElement.scrollTop || 0;
-          this.pickerPosition = {
-            top: sy + r.bottom + 8,
-            left: sx + Math.max(12, Math.min(r.left, window.innerWidth - w - 12)),
-            width: w
-          };
-        }
         this.internalOpen = true;
-        if (this.field.picker_portal) {
-          this.$nextTick(function () {
-            this.positionInternalPicker();
-          }.bind(this));
-        }
-      },
-
-      positionInternalPicker: function () {
-        var trigger = this.internalTrigger;
-        if (!trigger || !this.field.picker_portal) {
-          return;
-        }
-        var r = trigger.getBoundingClientRect(),
-          w = this.pickerPosition.width,
-          sx = window.pageXOffset || document.documentElement.scrollLeft || 0,
-          sy = window.pageYOffset || document.documentElement.scrollTop || 0,
-          panel = document.querySelector('.eva-link-picker-backdrop.is-portal .eva-link-picker'),
-          h = panel ? Math.min(panel.scrollHeight || panel.offsetHeight, window.innerHeight - 24) : 420,
-          left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12)),
-          top = r.bottom + 8;
-        if (top + h > window.innerHeight - 12) {
-          top = r.top - h - 8;
-        }
-        top = Math.max(12, Math.min(top, window.innerHeight - h - 12));
-        this.pickerPosition = {
-          top: sy + top,
-          left: sx + left,
-          width: w
-        };
       },
 
       closeInternalPicker: function () {
@@ -303,7 +236,7 @@
     template: [
       "<div class=\"eva-link-field\" :class=\"{'is-disabled':field.disabled}\">",
       "<div v-if=\"internalEnabled\" class=\"eva-link-internal\">",
-      "<button type=\"button\" class=\"eva-link-internal-trigger\" :disabled=\"field.disabled\" @click=\"openInternalPicker($event)\">",
+      "<button ref=\"trigger\" type=\"button\" class=\"eva-link-internal-trigger\" :disabled=\"field.disabled\" @click=\"openInternalPicker($event)\">",
       "<i class=\"ri-links-line\">",
       "</i>",
       "<span>{{value.resource_type?internalLabel:'选择站内资源'}}</span>",
@@ -359,10 +292,10 @@
       "<i :class=\"copied?'ri-check-line':'ri-file-copy-line'\">",
       "</i>{{copied?'已复制':'复制链接'}}</button>",
       "</div>",
-      "<teleport to=\"body\" :disabled=\"!field.picker_portal\">",
+      "<teleport :to=\"floatingTarget\">",
       "<transition v-bind=\"field.motion || { css: false }\">",
-      "<div v-if=\"internalOpen\" class=\"eva-link-picker-backdrop\" :class=\"{'is-portal':field.picker_portal}\" :style=\"field.picker_portal?pickerBackdropStyle:null\" @click.self=\"closeInternalPicker\">",
-      "<div class=\"eva-link-picker\" :style=\"field.picker_portal?pickerPanelStyle:null\">",
+      "<div v-if=\"internalOpen\" ref=\"floating\" class=\"eva-floating-panel eva-link-floating\" :style=\"floatingStyle\">",
+      "<div class=\"eva-link-picker\">",
       "<header>",
       "<strong>选择链接目标</strong>",
       "<button type=\"button\" @click=\"closeInternalPicker\">",
@@ -376,7 +309,8 @@
       "<i :class=\"tab.value==='custom'?'ri-link':tab.value==='category'?'ri-price-tag-3-line':tab.value==='post_tag'?'ri-price-tag-line':'ri-file-text-line'\">",
       "</i>{{tab.label}}</button>",
       "</nav>",
-      "<transition v-bind=\"field.motion || { css: false }\" mode=\"out-in\">",
+      // 没有动画钩子时直接替换内容，避免同步离场触发 Vue 的重入更新。
+      "<transition v-bind=\"field.motion || { css: false }\" :mode=\"field.motion?'out-in':undefined\">",
       "<div v-if=\"internalTab!=='custom'\" :key=\"internalTab\" class=\"eva-link-picker-body\">",
       "<eva-field :field=\"internalField\" :model-value=\"internalResource\" @update:model-value=\"selectInternal($event)\">",
       "</eva-field>",

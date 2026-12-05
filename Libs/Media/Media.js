@@ -45,7 +45,185 @@
     };
   }
 
+  /** 队列按实际上传字节计算进度，服务器返回成功后再逐个写入字段。 */
+  function createUploadQueue(vm) {
+    var files = new Map(), active = 0, serial = 0, disposed = false;
+    var commits = Promise.resolve();
+
+    function release(job) {
+      if (job.preview && job.preview.indexOf('blob:') === 0) { URL.revokeObjectURL(job.preview); }
+      job.preview = '';
+      files.delete(job.id);
+    }
+
+    function pendingCount() {
+      return vm.uploadJobs.filter(function (job) { return ['queued', 'validating', 'uploading', 'processing'].indexOf(job.status) !== -1; }).length;
+    }
+
+    function progress(job, event) {
+      if (disposed || job.status !== 'uploading') { return; }
+      if (event.total > 0 && event.lengthComputable !== false) {
+        job.progress = Math.min(1, Math.max(0, event.loaded / event.total));
+        if (event.loaded >= event.total) { job.status = 'processing'; }
+      }
+    }
+
+    // 等待父组件同步后再追加，避免并发响应覆盖刚上传的文件或用户的删除操作。
+    function commit(job, item) {
+      commits = commits.catch(function () {}).then(function () {
+        if (disposed) { return; }
+        vm.emitItems(vm.multiple ? vm.items.concat([item]) : [item]);
+        if (vm.browserOpen) {
+          vm.browserItems = [item].concat(vm.browserItems.filter(function (current) { return String(current.id) !== String(item.id); }));
+          vm.browserPicked = vm.multiple ? vm.browserPicked.concat([item]) : [item];
+        }
+        return vm.$nextTick();
+      });
+      return commits.then(function () {
+        if (disposed) { return; }
+        job.status = 'done';
+        job.progress = 1;
+        release(job);
+        job.preview = isImage(item) ? item.thumb || item.url : '';
+      });
+    }
+
+    function run(job) {
+      var entry = files.get(job.id);
+      if (!entry) { return; }
+      active++;
+      job.status = 'validating';
+      entry.controller = new AbortController();
+      Promise.resolve().then(function () {
+        if (disposed) { return; }
+        return vm.uploadFile(entry.file, {
+          signal: entry.controller.signal,
+          onStart: function () { if (!disposed) { job.status = 'uploading'; } },
+          onUploadProgress: function (event) { progress(job, event); }
+        });
+      }).then(function (item) {
+        if (!disposed) { return commit(job, item); }
+      }).catch(function (err) {
+        if (!disposed) {
+          job.status = 'error';
+          job.error = err && err.message ? err.message : '上传失败，请重试';
+        }
+      }).finally(function () {
+        active--;
+        if (!disposed) { pump(); }
+      });
+    }
+
+    function pump() {
+      if (disposed) { return; }
+      var waiting = vm.uploadJobs.filter(function (job) { return job.status === 'queued'; });
+      while (active < 3 && waiting.length) { run(waiting.shift()); }
+      vm.uploading = active > 0 || pendingCount() > 0;
+    }
+
+    function clearFinished() {
+      vm.uploadJobs = vm.uploadJobs.filter(function (job) {
+        if (job.status !== 'done' && job.status !== 'error') { return true; }
+        release(job);
+        return false;
+      });
+    }
+
+    function add(input) {
+      if (disposed || (!vm.multiple && vm.uploading)) { return; }
+      var batch = Array.prototype.slice.call(input || []);
+      if (!batch.length) { return; }
+      if (!window.EvaApi) { vm.error = '媒体上传接口未加载，请刷新页面重试。'; return; }
+      if (!vm.uploading && vm.uploadJobs.every(function (job) { return job.status === 'done'; })) { clearFinished(); }
+      vm.error = '';
+      if (!vm.multiple) { batch = batch.slice(0, 1); }
+      var room = vm.maxCount ? Math.max(0, vm.maxCount - (vm.multiple ? vm.items.length + pendingCount() : 0)) : batch.length;
+      batch.forEach(function (file) {
+        var error = '';
+        if (!vm.itemAllowed({ filename: file.name, mime: file.type })) { error = '文件类型不受支持'; }
+        else if (vm.maxBytes && file.size > vm.maxBytes) { error = '文件超过 ' + vm.maxSize + 'MB 限制'; }
+        else if (!room) { vm.error = '最多只能添加 ' + vm.maxCount + ' 个文件。'; return; }
+        if (!error) { room--; }
+        var preview = /^image\//i.test(file.type) && window.URL && URL.createObjectURL ? URL.createObjectURL(file) : '';
+        vm.uploadJobs.push({ id: ++serial, name: file.name, mime: file.type, size: file.size, preview: preview,
+          status: error ? 'error' : 'queued', progress: null, error: error, retryable: !error });
+        var job = vm.uploadJobs[vm.uploadJobs.length - 1];
+        if (!error) { files.set(job.id, { file: file, controller: null }); }
+      });
+      pump();
+      vm.$nextTick(function () {
+        var queue = vm.$refs.uploadQueue;
+        if (!disposed && queue && queue.$el && queue.$el.scrollIntoView) { queue.$el.scrollIntoView({ block: 'nearest' }); }
+      });
+    }
+
+    function retry(job) {
+      if (disposed || job.status !== 'error' || !job.retryable || !files.has(job.id)) { return; }
+      if ((!vm.multiple && vm.uploading) || (vm.maxCount && vm.multiple && vm.items.length + pendingCount() >= vm.maxCount)) {
+        vm.error = '当前上传数量已满，请等待完成或移除附件后重试。';
+        return;
+      }
+      job.status = 'queued';
+      job.progress = null;
+      job.error = '';
+      vm.error = '';
+      pump();
+    }
+
+    return {
+      add: add, retry: retry, clear: clearFinished,
+      dispose: function () {
+        disposed = true;
+        files.forEach(function (entry) { if (entry.controller) { entry.controller.abort(); } });
+        vm.uploadJobs.forEach(release);
+        files.clear();
+      }
+    };
+  }
+
+  /** 字段与媒体库弹窗复用紧凑的进度列表，最多显示四行。 */
+  var uploadQueueView = {
+    props: ['jobs', 'uploading'],
+    emits: ['retry', 'clear'],
+    computed: {
+      summary: function () {
+        var total = 0, loaded = 0, known = false, done = 0, failed = 0;
+        this.jobs.forEach(function (job) {
+          if (job.status === 'done') { done++; }
+          if (job.status === 'error') { failed++; }
+          if (!job.retryable) { return; }
+          total += job.size;
+          if (job.progress !== null) { known = true; loaded += job.size * job.progress; }
+        });
+        return { done: done, failed: failed, percent: known && total ? Math.floor(loaded / total * 100) : null };
+      }
+    },
+    methods: {
+      percent: function (job) { return job.progress === null ? null : Math.floor(job.progress * 100); },
+      sizeText: formatBytes,
+      statusText: function (job) {
+        if (job.status === 'done') { return '已完成'; }
+        if (job.status === 'error') { return '上传失败'; }
+        if (job.status === 'processing') { return '已传输 100% · 服务器处理中'; }
+        if (job.status === 'queued') { return '等待上传'; }
+        if (job.status === 'validating') { return '正在检查文件'; }
+        return job.progress === null ? '正在传输' : '传输 ' + this.percent(job) + '%';
+      }
+    },
+    template: [
+      '<section class="eva-media-upload-queue" aria-label="附件上传进度">',
+      '<header><strong role="status">{{ uploading ? \'正在上传\' : \'上传结束\' }} · 完成 {{ summary.done }} / {{ jobs.length }}<span v-if="summary.failed"> · 失败 {{ summary.failed }}</span></strong><span v-if="uploading && summary.percent !== null" class="eva-media-upload-total">传输 {{ summary.percent }}%</span><button v-if="!uploading" type="button" @click="$emit(\'clear\')">清除记录</button></header>',
+      '<progress v-if="uploading" class="eva-media-upload-overall" max="100" :value="summary.percent === null ? undefined : summary.percent" aria-label="总传输进度"></progress>',
+      '<div class="eva-media-upload-rows"><div v-for="job in jobs" :key="job.id" class="eva-media-upload-row" :class="\'is-\' + job.status">',
+      '<span class="eva-media-upload-thumb"><img v-if="job.preview" :src="job.preview" alt=""><i v-else :class="job.status === \'done\' ? \'ri-check-line\' : \'ri-file-line\'" aria-hidden="true"></i></span>',
+      '<div class="eva-media-upload-info"><div><strong :title="job.name">{{ job.name }}</strong><span>{{ statusText(job) }}</span></div><progress v-if="job.status !== \'done\' && job.status !== \'error\'" max="100" :value="percent(job) === null ? undefined : percent(job)" :aria-label="job.name + \' 传输进度\'"></progress><small v-if="job.error" class="eva-media-upload-error">{{ job.error }}</small><small v-else>{{ sizeText(job.size) }}</small></div>',
+      '<button v-if="job.status === \'error\' && job.retryable" type="button" :aria-label="\'重试上传 \' + job.name" @click="$emit(\'retry\', job)">重试</button><i v-else-if="job.status === \'done\'" class="ri-check-line" aria-label="上传成功"></i>',
+      '</div></div></section>'
+    ].join('')
+  };
+
   window.EvaUI.Media = {
+    components: { 'eva-media-upload-queue': uploadQueueView },
     props: {
       modelValue: { type: [String, Number, Array, Object], default: '' },
       multiple: { type: Boolean, default: false }, mime: { type: String, default: 'image' },
@@ -67,7 +245,7 @@
     },
     emits: ['update:modelValue'],
     data: function () {
-      return { drag: false, uploading: false, error: '', browserOpen: false, browserLoading: false,
+      return { drag: false, uploading: false, uploadJobs: [], error: '', browserOpen: false, browserLoading: false,
         browserError: '', browserQuery: '', browserPage: 1, browserTotalPages: 1, browserItems: [],
         browserPicked: [], itemDragIndex: -1, itemDragOver: -1, externalOpen: false, externalUrl: '',
         editItem: null, editForm: { title: '', alt: '', caption: '', description: '', focalX: 50, focalY: 50 }, editSaving: false,
@@ -79,6 +257,7 @@
         messageText: '', messageType: 'warning', messageTimer: null, galleryLayout: '' };
     },
     mounted: function () {
+      this._uploadQueue = createUploadQueue(this);
       this.boxMoveHandler = this.updateBoxSelect.bind(this);
       this.boxEndHandler = this.endBoxSelect.bind(this);
       this.boxKeyHandler = this.selectAllBrowserItems.bind(this);
@@ -87,6 +266,7 @@
       document.addEventListener('keydown', this.boxKeyHandler);
     },
     beforeUnmount: function () {
+      if (this._uploadQueue) { this._uploadQueue.dispose(); }
       if (this.boxMoveHandler) { document.removeEventListener('mousemove', this.boxMoveHandler); }
       if (this.boxEndHandler) { document.removeEventListener('mouseup', this.boxEndHandler); }
       if (this.boxKeyHandler) { document.removeEventListener('keydown', this.boxKeyHandler); }
@@ -327,10 +507,11 @@
         else { if (this.maxCount && next.length >= this.maxCount) { this.browserError = '最多只能选择 ' + this.maxCount + ' 个文件。'; this.showMessage(this.browserError, 'warning'); return; } next.push(item); }
         this.browserError = ''; this.browserPicked = next;
       },
-      applyLibrary: function () { var self = this; var picked = this.browserPicked.filter(function (item) { return self.itemAllowed(item); }); if (this.maxCount) { picked = picked.slice(0, this.maxCount); } this.emitItems(picked); this.closeLibrary(); },
+      applyLibrary: function () { if (this.uploading) { return; } var self = this; var picked = this.browserPicked.filter(function (item) { return self.itemAllowed(item); }); if (this.maxCount) { picked = picked.slice(0, this.maxCount); } this.emitItems(picked); this.closeLibrary(); },
       openExternal: function () { this.externalUrl = ''; this.externalOpen = true; },
       closeExternal: function () { this.externalOpen = false; this.externalUrl = ''; },
       addExternal: function () {
+        if (this.uploading) { this.error = '请等待当前上传完成后再添加 URL。'; return; }
         var url = String(this.externalUrl || '').trim();
         if (!/^https?:\/\//i.test(url)) { this.error = '请输入有效的 http(s) 地址。'; return; }
         var item = this.normalizeItem(url);
@@ -344,6 +525,7 @@
       openBatchUrl: function () { this.batchUrlOpen = true; this.batchUrls = ''; this.batchResult = null; },
       closeBatchUrl: function () { if (!this.batchImporting) { this.batchUrlOpen = false; this.batchResult = null; } },
       importBatchUrls: function () {
+        if (this.uploading) { this.error = '请等待当前上传完成后再导入 URL。'; return; }
         var self = this, urls = String(this.batchUrls || '').split(/\r\n|\r|\n/).map(function (url) { return url.trim(); }).filter(Boolean);
         if (!urls.length) { this.error = '请至少输入一个 URL。'; return; }
         if (!window.EvaApi) { this.error = '批量导入请求接口未加载。'; return; }
@@ -375,36 +557,41 @@
           .catch(function (err) { self.error = err && err.message ? err.message : '媒体信息保存失败'; })
           .finally(function () { self.editSaving = false; });
       },
-      chooseFile: function () { if (this.$refs.file) { this.$refs.file.click(); } },
+      chooseFile: function () { if ((!this.uploading || this.multiple) && this.$refs.file) { this.$refs.file.click(); } },
       onFileChange: function (event) { this.uploadFiles(event.target.files); event.target.value = ''; },
       onDrop: function (event) { this.drag = false; this.uploadFiles(event.dataTransfer.files); },
       uploadFiles: function (files) {
-        var self = this; files = Array.prototype.slice.call(files || []); if (!files.length) { return; }
-        files = files.filter(function (file) { if (self.itemAllowed({ filename: file.name, mime: file.type })) { return true; } self.error = '文件类型不受支持：' + file.name; return false; });
-        if (!this.multiple) { files = files.slice(0, 1); }
-        if (this.maxCount) { var room = Math.max(0, this.maxCount - (this.multiple ? this.items.length : 0)); if (files.length > room) { this.error = '最多只能上传 ' + this.maxCount + ' 个文件。'; } files = files.slice(0, room); }
-        if (!files.length || !window.EvaApi) { return; }
-        this.uploading = true;
-        Promise.all(files.map(function (file) { return self.uploadFile(file); })).then(function (uploaded) {
-          self.emitItems(self.multiple ? self.items.concat(uploaded.filter(Boolean)) : uploaded.filter(Boolean).slice(0, 1)); if (self.browserOpen) { self.closeLibrary(); }
-        }).catch(function (err) { self.error = err && err.message ? err.message : '上传失败'; }).finally(function () { self.uploading = false; });
+        if (this._uploadQueue) { this._uploadQueue.add(files); }
       },
-      validateImageDimensions: function (file) {
+      retryUpload: function (job) { if (this._uploadQueue) { this._uploadQueue.retry(job); } },
+      clearUploads: function () { if (this._uploadQueue) { this._uploadQueue.clear(); } },
+      validateImageDimensions: function (file, signal) {
         var min = Number(this.minWidth || 0), max = Number(this.maxWidth || 0);
         if (!/^image\//i.test(file && file.type || '') || (!min && !max) || !window.URL || !window.Image) { return Promise.resolve(); }
         return new Promise(function (resolve, reject) {
           var url = URL.createObjectURL(file), image = new Image();
-          image.onload = function () { URL.revokeObjectURL(url); if ((min && image.width < min) || (max && image.width > max)) { reject(new Error('图片宽度不符合限制：' + image.width + 'px')); return; } resolve(); };
-          image.onerror = function () { URL.revokeObjectURL(url); resolve(); };
+          function cleanup() { URL.revokeObjectURL(url); image.onload = null; image.onerror = null; if (signal) { signal.removeEventListener('abort', cancel); } }
+          function cancel() { cleanup(); image.src = ''; reject(new Error('上传已取消')); }
+          image.onload = function () { var width = image.width; cleanup(); if ((min && width < min) || (max && width > max)) { reject(new Error('图片宽度不符合限制：' + width + 'px')); return; } resolve(); };
+          image.onerror = function () { cleanup(); resolve(); };
+          if (signal) { if (signal.aborted) { cancel(); return; } signal.addEventListener('abort', cancel, { once: true }); }
           image.src = url;
         });
       },
-      uploadFile: function (file) {
+      uploadFile: function (file, options) {
+        options = options || {};
         var self = this;
         if (this.maxBytes && file.size > this.maxBytes) { return Promise.reject(new Error('文件大小超过限制：' + this.maxSize + 'MB')); }
-        var headers = { 'X-WP-Nonce': cfg().restNonce || '', 'Content-Disposition': 'attachment; filename="' + encodeURIComponent(file.name) + '"' };
-        if (file.type) { headers['Content-Type'] = file.type; }
-        return this.validateImageDimensions(file).then(function () { return window.EvaApi.rest('wp/v2/media', { method: 'POST', headers: headers, data: file, timeout: 120000 }); }).then(function (res) {
+        var headers = { 'X-WP-Nonce': cfg().restNonce || '' };
+        var data = new FormData();
+        data.append('file', file, file.name);
+        return this.validateImageDimensions(file, options.signal).then(function () {
+          if (options.signal && options.signal.aborted) { throw new Error('上传已取消'); }
+          if (options.onStart) { options.onStart(); }
+          return window.EvaApi.rest('wp/v2/media', { method: 'POST', headers: headers, data: data, timeout: 120000,
+            adapter: 'xhr', signal: options.signal, onUploadProgress: options.onUploadProgress });
+        }).then(function (res) {
+          if (!res.data || !res.data.id || !res.data.source_url) { throw new Error('服务器未返回有效附件信息'); }
           var item = formatItem(res.data); item.filename = item.filename || file.name; item.size = item.size || Math.round(file.size / 1024) + ' KB'; return item;
         });
       },
@@ -421,6 +608,7 @@
     template: [
       '<div class="eva-media" :class="{ \'is-drag\': drag, \'is-uploading\': uploading, \'is-gallery\': gallery, \'is-sortable\': sortable, \'is-box-selecting\': boxSelecting, [\'is-\' + currentLayout]: true }">',
       '<input ref="file" class="eva-media-file" type="file" :accept="accept" :multiple="multiple" @change="onFileChange">',
+      '<eva-media-upload-queue v-if="uploadJobs.length && !browserOpen" ref="uploadQueue" :jobs="uploadJobs" :uploading="uploading" @retry="retryUpload" @clear="clearUploads"></eva-media-upload-queue>',
       '<div v-if="gallery" class="eva-media-view-switcher"><span>展示方式</span><div><button v-for="view in galleryLayouts" :key="view.value" type="button" :class="{ \'is-active\': currentLayout === view.value }" @click="setGalleryLayout(view.value)"><i :class="view.icon"></i>{{ view.label }}</button></div></div>',
       '<div class="eva-media-list" v-if="items.length"><div class="eva-media-item" v-for="(item, i) in items" :key="item.url || item.id || i" :class="{ \'is-over\': itemDragOver === i }" :draggable="sortable" @dragstart.stop="onItemDragStart(i, $event)" @dragover.prevent.stop="onItemDragOver(i)" @drop.prevent.stop="onItemDrop(i)" @dragend="onItemDragEnd">',
       '<span v-if="sortable" class="eva-media-sort-handle" title="拖拽排序"><i class="ri-drag-move-2-line"></i></span><div class="eva-media-thumb"><img v-if="preview && item.url && isImage(item)" :src="displayUrl(item)" :alt="item.alt || item.title || item.filename" :style="{objectPosition:(item.focalX || 50) + \'% \' + (item.focalY || 50) + \'%\'}"><i v-else :class="fileIcon(item)"></i></div>',
@@ -430,8 +618,8 @@
       '<div v-if="showDrop && (!maxCount || items.length < maxCount)" class="eva-media-drop" @dragenter.prevent="drag=true" @dragover.prevent="drag=true" @dragleave.prevent="drag=false" @drop.prevent="onDrop"><i class="ri-upload-cloud-2-line"></i><strong>{{ uploading ? \'正在上传...\' : placeholder }}</strong><span>{{ dropHint }}</span><div><button type="button" @click="chooseFile">从本地选择</button><button v-if="allowExternal" type="button" @click="openExternal">添加 URL</button><button v-if="allowBatchUrl" type="button" @click="openBatchUrl">批量 URL</button></div></div>',
       '<div v-if="browserOpen" class="eva-media-browser" role="dialog" aria-modal="true"><transition name="eva-media-message"><div v-if="messageText" class="eva-media-message" :class="\'is-\' + messageType"><i class="ri-error-warning-fill"></i><span>{{ messageText }}</span></div></transition><div class="eva-media-browser-panel"><div class="eva-media-browser-head"><div><strong>{{ title }}</strong></div><button type="button" class="eva-media-browser-close" @click="closeLibrary"><i class="ri-close-line"></i></button></div>',
       '<div class="eva-media-browser-toolbar"><label class="eva-media-browser-search"><i class="ri-search-line"></i><input v-model="browserQuery" type="search" placeholder="搜索媒体..." @keydown.enter.prevent="searchLibrary"></label><button type="button" class="eva-media-secondary" @click="searchLibrary">搜索</button><button type="button" class="eva-media-primary" @click="chooseFile"><i class="ri-upload-cloud-2-line"></i>上传新文件</button><button v-if="allowBatchUrl" type="button" class="eva-media-secondary" @click="openBatchUrl"><i class="ri-download-cloud-2-line"></i>批量 URL</button></div>',
-      '<div class="eva-media-browser-body"><div v-if="browserLoading" class="eva-media-browser-state">媒体库加载中...</div><div v-else-if="browserError && !browserItems.length" class="eva-media-browser-state is-error">{{ browserError }}</div><div v-else-if="!browserItems.length" class="eva-media-browser-state">没有找到媒体文件</div><div v-else class="eva-media-browser-grid" @mousedown="startBoxSelect($event)" @dblclick="clearBrowserSelection($event)"><div v-if="boxSelecting" class="eva-media-select-box" :style="boxStyle"></div><template v-for="group in browserGroups" :key="group.key"><h4 v-if="group.label" class="eva-media-browser-group">{{ group.label }}</h4><button v-for="item in group.items" :key="item.id || item.url" type="button" class="eva-media-browser-card" :data-media-key="String(item.id || item.url)" :class="{ \'is-picked\': isPicked(item) }" @click="togglePick(item, $event)"><span class="eva-media-browser-thumb"><img v-if="item.url && isImage(item)" :src="item.thumb || item.url" :alt="item.title"><i v-else :class="fileIcon(item)"></i></span><span class="eva-media-browser-name">{{ item.title || item.filename }}</span><small>{{ item.mime || item.filename }}</small><em v-if="isPicked(item)" class="eva-media-browser-check"><i class="ri-check-line"></i></em></button></template></div></div>',
-      '<div class="eva-media-browser-foot"><div class="eva-media-browser-pages"><button type="button" :disabled="browserPage<=1||browserLoading" @click="setLibraryPage(browserPage-1)">上一页</button><span>{{ browserPage }} / {{ browserTotalPages }}</span><button type="button" :disabled="browserPage>=browserTotalPages||browserLoading" @click="setLibraryPage(browserPage+1)">下一页</button></div><div class="eva-media-browser-submit"><span>已选 {{ browserPicked.length }}<template v-if="maxCount"> / {{ maxCount }}</template> 个</span><button type="button" class="eva-media-primary" :disabled="!browserPicked.length" @click="applyLibrary">应用选择</button></div></div></div></div>',
+      '<div class="eva-media-browser-body"><eva-media-upload-queue v-if="uploadJobs.length" ref="uploadQueue" :jobs="uploadJobs" :uploading="uploading" @retry="retryUpload" @clear="clearUploads"></eva-media-upload-queue><div v-if="browserLoading" class="eva-media-browser-state">媒体库加载中...</div><div v-else-if="browserError && !browserItems.length" class="eva-media-browser-state is-error">{{ browserError }}</div><div v-else-if="!browserItems.length && !uploadJobs.length" class="eva-media-browser-state">没有找到媒体文件</div><div v-else-if="browserItems.length" class="eva-media-browser-grid" @mousedown="startBoxSelect($event)" @dblclick="clearBrowserSelection($event)"><div v-if="boxSelecting" class="eva-media-select-box" :style="boxStyle"></div><template v-for="group in browserGroups" :key="group.key"><h4 v-if="group.label" class="eva-media-browser-group">{{ group.label }}</h4><button v-for="item in group.items" :key="item.id || item.url" type="button" class="eva-media-browser-card" :data-media-key="String(item.id || item.url)" :class="{ \'is-picked\': isPicked(item) }" @click="togglePick(item, $event)"><span class="eva-media-browser-thumb"><img v-if="item.url && isImage(item)" :src="item.thumb || item.url" :alt="item.title"><i v-else :class="fileIcon(item)"></i></span><span class="eva-media-browser-name">{{ item.title || item.filename }}</span><small>{{ item.mime || item.filename }}</small><em v-if="isPicked(item)" class="eva-media-browser-check"><i class="ri-check-line"></i></em></button></template></div></div>',
+      '<div class="eva-media-browser-foot"><div class="eva-media-browser-pages"><button type="button" :disabled="browserPage<=1||browserLoading" @click="setLibraryPage(browserPage-1)">上一页</button><span>{{ browserPage }} / {{ browserTotalPages }}</span><button type="button" :disabled="browserPage>=browserTotalPages||browserLoading" @click="setLibraryPage(browserPage+1)">下一页</button></div><div class="eva-media-browser-submit"><span>已选 {{ browserPicked.length }}<template v-if="maxCount"> / {{ maxCount }}</template> 个</span><button type="button" class="eva-media-primary" :disabled="uploading || !browserPicked.length" @click="applyLibrary">应用选择</button></div></div></div></div>',
       '<div v-if="externalOpen" class="eva-media-modal" @click.self="closeExternal"><div class="eva-media-modal-panel"><header><strong>添加外部媒体 URL</strong><button type="button" @click="closeExternal"><i class="ri-close-line"></i></button></header><label><span>媒体地址</span><input v-model.trim="externalUrl" type="url" placeholder="https://example.com/image.jpg" @keydown.enter.prevent="addExternal"></label><footer><button type="button" class="eva-media-secondary" @click="closeExternal">取消</button><button type="button" class="eva-media-primary" @click="addExternal">添加</button></footer></div></div>',
       '<div v-if="batchUrlOpen" class="eva-media-modal" @click.self="closeBatchUrl"><div class="eva-media-modal-panel eva-media-batch-panel"><header><div><strong>批量 URL 拉取到本地</strong><small>每行一个 http(s) 地址，最多 30 个；成功后会注册到 WordPress 媒体库。</small></div><button type="button" @click="closeBatchUrl"><i class="ri-close-line"></i></button></header><textarea v-model="batchUrls" rows="8" placeholder="https://example.com/image-1.jpg\nhttps://example.com/image-2.png"></textarea><p v-if="batchResult" class="eva-media-batch-result">成功导入 {{ batchResult.imported }} 个<span v-if="batchResult.failed.length">，失败 {{ batchResult.failed.length }} 个，失败地址已保留在输入框</span></p><footer><button type="button" class="eva-media-secondary" :disabled="batchImporting" @click="closeBatchUrl">取消</button><button type="button" class="eva-media-primary" :disabled="batchImporting" @click="importBatchUrls">{{ batchImporting ? \'正在拉取...\' : \'开始拉取\' }}</button></footer></div></div>',
       '<div v-if="editItem" class="eva-media-modal" @click.self="closeEdit"><div class="eva-media-modal-panel"><header><strong>编辑媒体信息</strong><button type="button" @click="closeEdit"><i class="ri-close-line"></i></button></header><label><span>标题</span><input v-model.trim="editForm.title" type="text"></label><label><span>替代文字</span><input v-model.trim="editForm.alt" type="text"></label><label><span>说明</span><textarea v-model="editForm.caption" rows="2"></textarea></label><label v-if="editItem && isImage(editItem)"><span>焦点位置</span><div class="eva-media-focal"><input v-model.number="editForm.focalX" type="range" min="0" max="100"><input v-model.number="editForm.focalY" type="range" min="0" max="100"></div></label><footer><button type="button" class="eva-media-secondary" @click="closeEdit">取消</button><button type="button" class="eva-media-primary" :disabled="editSaving" @click="saveEdit">{{ editSaving ? \'保存中...\' : \'保存\' }}</button></footer></div></div>',

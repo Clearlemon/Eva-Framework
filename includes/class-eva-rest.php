@@ -28,6 +28,7 @@ class Rest extends \WP_REST_Controller
                 'q' => $text + ['default' => ''], 'include' => $text,
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20],
                 'post_type' => $text, 'taxonomy' => $text, 'role' => $text,
+                'hierarchical' => ['type' => 'boolean', 'default' => false],
             ]],
             'eva_fw_save_options' => ['options', 'POST', [Data::class, 'request_save'], 'options', $option + ['values' => $object + ['required' => true]]],
             'eva_fw_builder_history' => ['builder/history', 'GET', [Builder\SaveHistory::class, 'request_get'], 'options', $option + ['field_id' => $text + ['required' => true], 'history_id' => $text]],

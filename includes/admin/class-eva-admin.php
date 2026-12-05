@@ -227,14 +227,15 @@ class Admin
         \Eva::add_theme_color_inline_style();
 
         // UI 库（Libs/<name>/，含同名 js/css）：先于字段与外壳加载，逐个累积为 eva-app 的依赖。
-        $lib_deps = ['eva-vue3', 'eva-api'];
+        \Eva::enqueue_floating_panel();
+        $lib_deps = ['eva-vue3', 'eva-api', 'eva-floating-panel'];
         foreach (\Eva::lib_assets() as $lib_name => $lib) {
             if ($lib['css']) {
                 wp_enqueue_style('eva-lib-' . $lib_name, $lib['css'], ['eva-framework'], \Eva::asset_ver($lib['cssRel']));
             }
             if ($lib['js']) {
                 $lib_handle = 'eva-lib-' . $lib_name;
-                wp_enqueue_script($lib_handle, $lib['js'], ['eva-vue3', 'eva-api'], \Eva::asset_ver($lib['jsRel']), true);
+                wp_enqueue_script($lib_handle, $lib['js'], ['eva-vue3', 'eva-api', 'eva-floating-panel'], \Eva::asset_ver($lib['jsRel']), true);
                 $lib_deps[] = $lib_handle;
             }
         }
@@ -248,7 +249,7 @@ class Admin
         $field_deps = $lib_deps;
         foreach ($scripts as $name => $field_url) {
             $handle = 'eva-field-' . $name;
-            $dependencies = $name === 'Builder' ? \Eva::enqueue_script_modules('builder', $lib_deps) : ['eva-vue3', 'eva-api'];
+            $dependencies = $name === 'Builder' ? \Eva::enqueue_script_modules('builder', $lib_deps) : ['eva-vue3', 'eva-api', 'eva-floating-panel'];
             wp_enqueue_script($handle, $field_url, $dependencies, \Eva::asset_ver(\Eva::field_asset_rel($name, 'js')), true);
             $field_deps[] = $handle;
         }

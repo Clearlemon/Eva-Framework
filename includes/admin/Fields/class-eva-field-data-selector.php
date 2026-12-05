@@ -114,7 +114,8 @@ class Data_Selector
         if ($resource === 'posts') {
             $items = self::search_posts($query, $include, $limit, self::post_types_from_request($input));
         } elseif ($resource === 'terms') {
-            $items = self::search_terms($query, $include, $limit, self::first_taxonomy_from_request($input));
+            $tree = isset($input['hierarchical']) && in_array($input['hierarchical'], [true, 1, '1', 'true'], true);
+            $items = self::search_terms($query, $include, $limit, self::first_taxonomy_from_request($input), $tree);
         } elseif ($resource === 'users') {
             $items = self::search_users($query, $include, $limit, $input['role'] ?? '');
         } elseif ($resource === 'menus') {
@@ -182,19 +183,63 @@ class Data_Selector
         return $items;
     }
 
-    private static function search_terms($query, $include, $limit, $taxonomy = null)
+    private static function search_terms($query, $include, $limit, $taxonomy = null, $tree = false)
     {
         $taxonomy = $taxonomy === null ? self::first_taxonomy_from_request() : $taxonomy;
+        $tree = $tree && !$include && is_taxonomy_hierarchical($taxonomy);
         $args = ['taxonomy' => $taxonomy, 'hide_empty' => false, 'number' => $limit, 'orderby' => $include ? 'include' : 'name'];
+        // 空搜索加载完整分类树，避免普通结果数量限制把父子分支截断。
+        if ($tree && $query === '') { $args['number'] = 0; }
         if ($include) { $args['include'] = $include; } else { $args['search'] = $query; }
         $terms = get_terms($args);
         if (is_wp_error($terms)) { return []; }
+        if ($tree && $query !== '' && $terms) {
+            // 搜索子分类时补齐祖先；已选项回填不增加额外项目。
+            $ancestors = [];
+            foreach ($terms as $term) {
+                $ancestors = array_merge($ancestors, get_ancestors($term->term_id, $taxonomy, 'taxonomy'));
+            }
+            $missing = array_diff(array_unique($ancestors), array_map(static function ($term) { return $term->term_id; }, $terms));
+            if ($missing) {
+                $parents = get_terms(['taxonomy' => $taxonomy, 'hide_empty' => false, 'include' => array_values($missing), 'number' => 0]);
+                if (!is_wp_error($parents)) { $terms = array_merge($terms, $parents); }
+            }
+        }
         $items = [];
         foreach ((array) $terms as $term) {
             $term_url = get_term_link($term);
-            $items[] = ['value' => (string) $term->term_id, 'label' => $term->name, 'url' => is_wp_error($term_url) ? '' : $term_url, 'type' => $term->taxonomy, 'meta' => sprintf('%d 篇内容', (int) $term->count)];
+            $item = ['value' => (string) $term->term_id, 'label' => $term->name, 'url' => is_wp_error($term_url) ? '' : $term_url, 'type' => $term->taxonomy, 'meta' => sprintf('%d 篇内容', (int) $term->count)];
+            if ($tree) { $item['parent'] = (string) $term->parent; }
+            $items[] = $item;
         }
-        return $items;
+        return $tree ? self::term_tree($items) : $items;
+    }
+
+    /** 按父子关系排序，提供展开折叠所需的层级元数据。 */
+    private static function term_tree($items)
+    {
+        $ids = array_fill_keys(array_column($items, 'value'), true);
+        $children = [];
+        foreach ($items as $item) {
+            $parent = isset($ids[$item['parent']]) && $item['parent'] !== $item['value'] ? $item['parent'] : '0';
+            $children[$parent][] = $item;
+        }
+        $out = [];
+        $seen = [];
+        $walk = static function ($item, $depth) use (&$walk, &$out, &$seen, $children) {
+            $id = $item['value'];
+            if (isset($seen[$id])) { return; }
+            $seen[$id] = true;
+            $item['depth'] = $depth;
+            $item['hierarchical'] = true;
+            $item['has_children'] = !empty($children[$id]);
+            $out[] = $item;
+            foreach ($children[$id] ?? [] as $child) { $walk($child, $depth + 1); }
+        };
+        foreach ($children['0'] ?? [] as $item) { $walk($item, 0); }
+        // 异常父级或循环引用也不丢失分类，并避免无限递归。
+        foreach ($items as $item) { $walk($item, 0); }
+        return $out;
     }
 
     private static function search_users($query, $include, $limit, $role = '')

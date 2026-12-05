@@ -465,6 +465,7 @@ return [
     'pb_component_settings'   => 'モジュール設定',
     'pb_page_blocks'          => 'ページブロック',
     'pb_slot_structure'       => '現在のスロット構造',
+    'pb_add_component'        => 'コンポーネントを追加',
     'pb_no_blocks'            => 'ブロックがありません',
     'pb_slot_empty'           => 'このスロットは空です',
     'pb_drop_here'            => 'ここにモジュールをドロップ',

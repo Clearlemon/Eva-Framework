@@ -219,6 +219,7 @@
         moduleType: this.draggingModule || '',
         uid: this.draggingUid || '',
         slot: this.draggingSlot || '',
+        index: Number.isInteger(this.draggingIndex) ? this.draggingIndex : -1,
         menuLocation: this.draggingMenuLocation || '',
         widgetDragging: !!this.draggingWidget,
         widgetArea: this.draggingWidgetArea || ''

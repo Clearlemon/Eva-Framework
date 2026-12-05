@@ -2851,6 +2851,13 @@ if (! class_exists('Eva')) {
             return EVA_FW_VERSION;
         }
 
+        /** 选择器的顶层面板运行时，由设置页和嵌入字段共用。 */
+        public static function enqueue_floating_panel()
+        {
+            wp_enqueue_script('eva-floating-panel', EVA_FW_URL . 'assets/eva-floating-panel.js', ['eva-vue3'], self::asset_ver('assets/eva-floating-panel.js'), true);
+            wp_enqueue_style('eva-floating-panel', EVA_FW_URL . 'assets/eva-floating-panel.css', ['eva-framework'], self::asset_ver('assets/eva-floating-panel.css'));
+        }
+
         /**
          * 嵌入式容器（metabox / 分类法 / 导航菜单）共用的资源装载：
          * Vue3 + Remixicon + eva.css + UI 库 + 字段脚本 + eva-app 外壳。
@@ -2873,13 +2880,14 @@ if (! class_exists('Eva')) {
             self::add_theme_color_inline_style();
 
             // UI 库：css 依赖框架样式，js 依赖 Vue；js 句柄逐个累积为外壳依赖。
-            $deps = ['eva-vue3', 'eva-api'];
+            self::enqueue_floating_panel();
+            $deps = ['eva-vue3', 'eva-api', 'eva-floating-panel'];
             foreach (self::lib_assets() as $name => $lib) {
                 if ($lib['css']) {
                     wp_enqueue_style('eva-lib-' . $name, $lib['css'], ['eva-framework'], self::asset_ver($lib['cssRel']));
                 }
                 if ($lib['js']) {
-                    wp_enqueue_script('eva-lib-' . $name, $lib['js'], ['eva-vue3', 'eva-api'], self::asset_ver($lib['jsRel']), true);
+                    wp_enqueue_script('eva-lib-' . $name, $lib['js'], ['eva-vue3', 'eva-api', 'eva-floating-panel'], self::asset_ver($lib['jsRel']), true);
                     $deps[] = 'eva-lib-' . $name;
                 }
             }
@@ -2890,7 +2898,7 @@ if (! class_exists('Eva')) {
             // 字段脚本逐个登记，并累积为外壳依赖。
             foreach (self::field_scripts() as $name => $url) {
                 $handle = 'eva-field-' . $name;
-                $field_dependencies = $name === 'Builder' ? self::enqueue_script_modules('builder', $deps) : ['eva-vue3', 'eva-api'];
+                $field_dependencies = $name === 'Builder' ? self::enqueue_script_modules('builder', $deps) : ['eva-vue3', 'eva-api', 'eva-floating-panel'];
                 wp_enqueue_script($handle, $url, $field_dependencies, self::asset_ver(self::field_asset_rel($name, 'js')), true);
                 $deps[] = $handle;
             }

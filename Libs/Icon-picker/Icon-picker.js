@@ -10,6 +10,18 @@
 
   var gsapPromise = null;
   var pickerScript = document.currentScript && document.currentScript.src;
+  // 浮层挂到 body 后仍需继承字段所在外壳的配色和字体。
+  function Popover_Theme(element) {
+    var computed = window.getComputedStyle(element), style = {};
+    for (var i = 0; i < computed.length; i++) {
+      var name = computed[i];
+      if (name.indexOf('--eva-') === 0) { style[name] = computed.getPropertyValue(name).trim(); }
+    }
+    ['color', 'font-family', 'font-size', 'line-height', 'direction'].forEach(function (name) {
+      style[name] = computed.getPropertyValue(name);
+    });
+    return style;
+  }
   // 优先复用框架配置及已加载的 GSAP；独立使用组件时也读取同目录内的本地资源。
   function Ensure_Gsap() {
     if (window.gsap) { return Promise.resolve(window.gsap); }
@@ -243,10 +255,21 @@
         remixItems: REMIX_CACHE || [],
         remixLoading: false,
         remixError: '',
-        svgItems: []
+        svgItems: [],
+        popoverTheme: {},
+        portalTarget: 'body',
+        popoverPosition: { left: 0, top: 0, width: 268, maxHeight: 0, ready: false }
       };
     },
     computed: {
+      popoverStyle: function () {
+        var position = this.popoverPosition;
+        return Object.assign({}, this.popoverTheme, {
+          left: position.left + 'px', top: position.top + 'px', width: position.width + 'px',
+          maxHeight: position.maxHeight > 0 ? position.maxHeight + 'px' : 'calc(100vh - 24px)',
+          visibility: position.ready ? 'visible' : 'hidden'
+        });
+      },
       // 功能：处理 lib 相关逻辑。
       lib: function () {
         return Library_Key(this.library || this.set || 'remix');
@@ -287,8 +310,21 @@
       }
     },
     watch: {
+      open: function (value) {
+        if (value) {
+          this.portalTarget = document.fullscreenElement || 'body';
+          this.popoverTheme = Popover_Theme(this.$el);
+          this.popoverPosition.ready = false;
+          this.$nextTick(this.positionPopover);
+          window.addEventListener('resize', this.schedulePopoverPosition);
+          window.addEventListener('scroll', this.schedulePopoverPosition, true);
+        } else {
+          this.releasePopoverPosition();
+        }
+      },
+      remixLoading: function () { this.schedulePopoverPosition(); },
       visibleItems: function () {
-        if (this.open) { this.$nextTick(this.animateGrid); }
+        if (this.open) { this.$nextTick(this.animateGrid); this.schedulePopoverPosition(); }
       },
       query: function () {
         var grid = this.$refs.popover && this.$refs.popover.querySelector('.eva-icon-grid');
@@ -310,6 +346,7 @@
     },
     // 功能：组件挂载后执行初始化和事件绑定。
     mounted: function () {
+      document.addEventListener('fullscreenchange', this.close);
       document.addEventListener('mousedown', this.onDocumentDown, true);
       window.addEventListener('eva:iconfont-loaded', this.onIconfontLoaded);
       if (this.lib === 'remix') { this.ensureRemixItems(); }
@@ -317,12 +354,58 @@
     },
     // 功能：组件销毁前清理事件、计时器或临时状态。
     beforeUnmount: function () {
+      document.removeEventListener('fullscreenchange', this.close);
       this._disposed = true;
       this.cancelPopover();
+      this.releasePopoverPosition();
+      this._popoverTrigger = null;
       document.removeEventListener('mousedown', this.onDocumentDown, true);
       window.removeEventListener('eva:iconfont-loaded', this.onIconfontLoaded);
     },
     methods: {
+      schedulePopoverPosition: function () {
+        if (!this.open || this._disposed || this._positionFrame != null) { return; }
+        var self = this;
+        this._positionFrame = window.requestAnimationFrame(function () {
+          self._positionFrame = null;
+          self.positionPopover();
+        });
+      },
+      releasePopoverPosition: function () {
+        window.cancelAnimationFrame(this._positionFrame);
+        this._positionFrame = null;
+        window.removeEventListener('resize', this.schedulePopoverPosition);
+        window.removeEventListener('scroll', this.schedulePopoverPosition, true);
+      },
+      positionPopover: function () {
+        var panel = this.$refs.popover;
+        var control = this.$el && this.$el.querySelector('.eva-icon-control');
+        if (!this.open || this._disposed || !panel || !control) { return; }
+        var anchor = control.getBoundingClientRect();
+        if (!control.getClientRects().length || anchor.bottom < 0 || anchor.top > window.innerHeight) { this.close(); return; }
+        var width = Math.min(268, window.innerWidth - 24);
+        var grid = panel.querySelector('.eva-icon-grid');
+        // 恢复被短视口压缩的网格高度后再决定朝上还是朝下，避免反复定位时只会缩小。
+        var height = panel.offsetHeight;
+        if (grid) {
+          var limit = parseFloat(window.getComputedStyle(grid).maxHeight) || 180;
+          height += Math.max(0, Math.min(grid.scrollHeight, limit) - grid.clientHeight);
+        }
+        var below = Math.max(0, window.innerHeight - anchor.bottom - 20);
+        var above = Math.max(0, anchor.top - 20);
+        var upwards = below < height && above > below;
+        var available = upwards ? above : below;
+        this.popoverPosition = {
+          left: Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12)),
+          top: upwards ? Math.max(12, anchor.top - 8 - Math.min(height, available)) : anchor.bottom + 8,
+          width: width, maxHeight: available, ready: true
+        };
+      },
+      closeAndFocus: function () {
+        var trigger = this._popoverTrigger;
+        this.close();
+        this.$nextTick(function () { if (trigger && trigger.isConnected) { trigger.focus({ preventScroll: true }); } });
+      },
       reduceMotion: function () { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); },
       clearMotion: function (el) {
         if (!el) { return; }
@@ -467,10 +550,11 @@
           .finally(function () { if (!self._disposed) { self.remixLoading = false; } });
       },
       // 功能：切换 toggle 状态。
-      toggle: function () {
+      toggle: function (event) {
         if (this.disabled || this.readonly) { return; }
         this.open = !this.open;
         if (this.open) {
+          this._popoverTrigger = event && event.currentTarget ? event.currentTarget : this.$el.querySelector('.eva-icon-open');
           this.draft = this.normalizeValue(this.modelValue || this.defaultValue || '');
           this.query = '';
           if (this.lib === 'remix') { this.ensureRemixItems(); }
@@ -483,7 +567,7 @@
       },
       // 功能：处理 on Document Down 相关逻辑。
       onDocumentDown: function (event) {
-        if (!this.open || !this.$el || this.$el.contains(event.target)) { return; }
+        if (!this.open || !this.$el || this.$el.contains(event.target) || (this.$refs.popover && this.$refs.popover.contains(event.target))) { return; }
         this.close();
       },
       // 功能：更新 set Draft 对应状态。
@@ -501,7 +585,7 @@
         if (this.disabled || this.readonly || !this.clearable) { return; }
         this.draft = '';
         this.$emit('update:modelValue', '');
-        this.close();
+        this.closeAndFocus();
       },
       // 功能：重置 reset 相关状态。
       reset: function () {
@@ -514,19 +598,20 @@
       apply: function () {
         if (this.disabled || this.readonly) { return; }
         this.$emit('update:modelValue', this.normalizeValue(this.draft));
-        this.close();
+        this.closeAndFocus();
       }
     },
     template: [
       '<div class="eva-icon-picker" :class="{ \'is-open\': open, \'is-disabled\': disabled, \'is-readonly\': readonly }">',
       '  <div class="eva-icon-control">',
-      '    <span class="eva-icon-preview"><eva-symbol-icon v-if="isSymbol(displayValue || defaultValue || draft)" :href="symbolHref(displayValue || defaultValue || draft)"></eva-symbol-icon><i v-else :class="previewClass"></i></span>',
+      '    <button type="button" class="eva-icon-preview" :disabled="disabled || readonly" aria-label="预览并选择图标" @click="toggle"><eva-symbol-icon v-if="isSymbol(displayValue || defaultValue || draft)" :href="symbolHref(displayValue || defaultValue || draft)"></eva-symbol-icon><i v-else :class="previewClass"></i></button>',
       '    <input class="eva-icon-input" :placeholder="placeholder || \'请选择一个图标\'" :value="displayValue" :disabled="disabled" :readonly="readonly || !allowInput" @change="commitInput" @keydown.enter.prevent="$event.target.blur()">',
       '    <button type="button" class="eva-icon-open" :class="{ \'is-active\': open }" :disabled="disabled || readonly" @click="toggle" aria-label="选择图标"><i class="ri-grid-line"></i></button>',
       '    <button v-if="showReset" type="button" class="eva-icon-reset" :disabled="disabled || readonly" @click="reset" aria-label="恢复默认"><i class="ri-restart-line"></i></button>',
       '  </div>',
+      '  <teleport :to="portalTarget">',
       '  <transition :css="false" @before-enter="beforeEnterPopover" @enter="enterPopover" @leave="leavePopover" @after-leave="afterLeavePopover" @enter-cancelled="cancelPopover" @leave-cancelled="cancelPopover">',
-      '  <div v-show="open" ref="popover" class="eva-icon-popover">',
+      '  <div v-show="open" ref="popover" class="eva-icon-popover is-portal" :style="popoverStyle" @keydown.esc.stop.prevent="closeAndFocus">',
       '    <div v-if="searchable" class="eva-icon-search"><i class="ri-search-line"></i><input v-model="query" type="search" placeholder="搜索图标..."></div>',
       '    <div v-if="remixLoading" class="eva-icon-loading">正在加载 Remixicon 全量图标...</div>',
       '    <div v-else-if="lib === \'remix\' && remixError" class="eva-icon-loading" role="status">{{ remixError }} <button type="button" class="eva-icon-btn" @click="ensureRemixItems">重试</button></div>',
@@ -543,6 +628,7 @@
       '    </div>',
       '  </div>',
       '  </transition>',
+      '  </teleport>',
       '</div>'
     ].join('\n')
   };

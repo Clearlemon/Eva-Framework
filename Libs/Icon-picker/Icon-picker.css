@@ -12,10 +12,11 @@
 .eva-icon-picker input:disabled { cursor: not-allowed; }
 
 .eva-icon-control {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
+  min-width: 0;
 }
 
 .eva-icon-preview,
@@ -35,6 +36,8 @@
 
 .eva-icon-preview {
   width: 26px;
+  padding: 0;
+  cursor: pointer;
   flex: 0 0 auto;
   color: var(--eva-primary);
   font-size: 16px;
@@ -50,8 +53,9 @@
 }
 
 .eva-icon-input {
-  width: min(190px, 100%);
-  min-width: 120px;
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
   height: 26px;
   padding: 0 9px;
   border: 1px solid var(--eva-border);
@@ -78,12 +82,14 @@
 }
 
 .eva-icon-open {
+  flex: 0 0 26px;
   width: 26px;
   padding: 0;
   color: var(--eva-primary);
 }
 
 .eva-icon-reset {
+  flex: 0 0 26px;
   width: 26px;
   padding: 0;
   color: var(--eva-text-sub);
@@ -122,6 +128,20 @@
   background: var(--eva-surface);
   box-shadow: 0 18px 42px color-mix(in srgb, var(--eva-text) 18%, transparent);
 }
+
+/* 菜单项与滚动面板的层叠上下文不能截断浮层；坐标由触发控件的视口位置计算。 */
+.eva-icon-popover.is-portal,
+.eva-icon-popover.is-portal * { box-sizing: border-box; }
+.eva-icon-popover.is-portal {
+  position: fixed;
+  z-index: 100001;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.eva-icon-popover.is-portal .eva-icon-search,
+.eva-icon-popover.is-portal .eva-icon-actions { flex-shrink: 0; }
+.eva-icon-popover.is-portal .eva-icon-grid { flex: 1 1 auto; min-height: 0; }
 
 .eva-icon-search {
   margin-bottom: 10px;
@@ -261,14 +281,6 @@
 }
 
 @media (max-width: 640px) {
-  .eva-icon-control {
-    flex-wrap: wrap;
-  }
-
-  .eva-icon-input {
-    flex: 1 1 calc(100% - 42px);
-  }
-
   .eva-icon-popover {
     left: 0;
     width: min(268px, 92vw);

@@ -40,12 +40,13 @@
   }
 
   window.EvaUI.Select = {
+    mixins: [window.EvaFloatingPanel],
     props: ['motion', 'modelValue', 'options', 'placeholder', 'searchable', 'emptyMessage', 'multiple', 'sortable', 'disabled'],
     emits: ['update:modelValue'],
     // 功能：初始化组件响应式状态与对外数据。
     data: function () {
-      // active 是过滤后 flatItems 的全局序号；dropUp 由触发器上下可用空间动态决定。
-      return { open: false, active: -1, query: '', dropUp: false, dragIndex: null };
+      // active 是过滤后 flatItems 的全局序号；面板定位由共用 mixin 管理。
+      return { open: false, active: -1, query: '', dragIndex: null };
     },
     computed: {
       // 归一化为分组：[{ label: 组名|null, items: [{value,label}] }]。
@@ -157,8 +158,8 @@
       active: function () {
         var self = this;
         this.$nextTick(function () {
-          if (!self.$el) { return; }
-          var el = self.$el.querySelector('.eva-select-option.is-active');
+          if (!self.$refs.panel) { return; }
+          var el = self.$refs.panel.querySelector('.eva-select-option.is-active');
           if (el && el.scrollIntoView) { el.scrollIntoView({ block: 'nearest' }); }
         });
       }
@@ -175,8 +176,10 @@
         this.active = this.allItems.findIndex(function (it) { return self.selectedValues.indexOf(String(it.value)) !== -1; });
         if (this.active < 0) { this.active = this.allItems.length ? 0 : -1; }
         document.addEventListener('mousedown', this.onDocDown, true);
+        this._selectDocument = this.$refs.trigger ? this.$refs.trigger.ownerDocument : document;
+        if (this._selectDocument !== document) this._selectDocument.addEventListener('mousedown', this.onDocDown, true);
         this.$nextTick(function () {
-          self.placePanel();
+          self.scheduleFloatingPanel();
           if (self.showSearch && self.$refs.search && self.$refs.search.focus) { self.$refs.search.focus(); }
         });
       },
@@ -184,18 +187,18 @@
       close: function () {
         this.open = false;
         this.query = '';
+        this.stopDocDown();
+      },
+      stopDocDown: function () {
         document.removeEventListener('mousedown', this.onDocDown, true);
+        if (this._selectDocument && this._selectDocument !== document) {
+          this._selectDocument.removeEventListener('mousedown', this.onDocDown, true);
+        }
+        this._selectDocument = null;
       },
       // 按 trigger 在视口中的剩余空间，自动决定面板朝上/朝下展开。
       placePanel: function () {
-        var trig = this.$refs.trigger;
-        var panel = this.$refs.panel;
-        if (!trig || !panel) { return; }
-        var r = trig.getBoundingClientRect();
-        var ph = panel.offsetHeight || 0;
-        var below = window.innerHeight - r.bottom;
-        var above = r.top;
-        this.dropUp = (below < ph + 8) && (above > below);
+        this.placeFloatingPanel();
       },
       // 功能：处理 focus Trigger 相关逻辑。
       focusTrigger: function () {
@@ -206,7 +209,7 @@
       },
       // 捕获 document mousedown，用于比普通 click 更早关闭外部点击。
       onDocDown: function (e) {
-        if (this.$el && !this.$el.contains(e.target)) { this.close(); }
+        if (!this.containsFloatingTarget(e.target)) { this.close(); }
       },
       // 选中项后向外触发 v-model 更新，并把焦点还给 trigger。
       pick: function (it) {
@@ -281,7 +284,7 @@
     },
     // 功能：组件销毁前清理事件、计时器或临时状态。
     beforeUnmount: function () {
-      document.removeEventListener('mousedown', this.onDocDown, true);
+      this.stopDocDown();
     },
     template: [
       '<div class="eva-select" :class="{ \'is-open\': open, \'is-multiple\': isMultiple, \'is-disabled\': disabled }">',
@@ -296,8 +299,9 @@
       '    </span>',
       '    <i class="eva-select-arrow ri-arrow-down-s-line"></i>',
       '  </button>',
+      '<teleport :to="floatingTarget"><div ref="floating" class="eva-floating-panel" :style="floatingStyle">',
       '<transition v-bind="motion || { css: false }">',
-      '  <div v-show="open" ref="panel" class="eva-select-panel" :class="{ \'is-up\': dropUp }">',
+      '  <div v-show="open" ref="panel" class="eva-select-panel">',
       '    <div v-if="showSearch" class="eva-select-search">',
       '      <i class="ri-search-line"></i>',
       '      <input ref="search" type="text" class="eva-select-search-input" v-model="query"',
@@ -318,6 +322,7 @@
       '    </ul>',
       '  </div>',
       '</transition>',
+      '</div></teleport>',
       '</div>'
     ].join('\n')
   };

@@ -580,12 +580,11 @@
    * 分类编辑（term.php）、新增分类和标签（edit-tags.php 左栏）。
    *
    * 这三页的原生提交按钮都排在长表单的最底部，切到 Eva 页签后表单更长，保存还得先滑到底。
-   * 这里把原生按钮收起（只是不显示、不移除），换成一上一下两个入口：
-   *   1. 标题行右侧一枚常驻按钮，position: sticky 跟着页面滚，停在哪儿都够得着；
-   *   2. 表单一有改动就从底部升起的保存条，改完手不用离开当前位置（没改动时完全不出现）。
+   * 这里把原生按钮收起（只是不显示、不移除），统一使用常驻视口底部的操作栏。
+   * 左侧显示当前表单和修改状态，右侧保留唯一提交入口，标题与页签不再放按钮。
    * 另有 ⌘/Ctrl + S 保存，以及带着未保存改动离开页面时的浏览器提醒。
    *
-   * 两个入口都只是「代点」原生按钮（native.click()），不自己接管提交：
+   * 操作栏只是「代点」原生按钮（native.click()），不自己接管提交：
    * 表单里按回车的隐式提交、新增分类页 tags.js 绑在 #submit 上的 AJAX 流程、
    * 插件改写过的按钮文案与 name/value 因此全都照旧；无 JS 时整页也保持原样。
    */
@@ -616,7 +615,7 @@
     var label = native.value || '保存';
 
     function submit() {
-      native.click();
+      if (!native.disabled) native.click();
     }
 
     function makeButton() {
@@ -630,37 +629,47 @@
       return button;
     }
 
-    // 入口一：底部保存条。挂在 body 上固定于视口底部，带上 .is-on 才升起来。
+    // 操作栏挂在 body 上，切换 WP / Eva 页签时不会被表单显隐规则收起。
     var bar = document.createElement('div');
     bar.className = 'eva-savebar';
-    bar.innerHTML = '<div class="eva-savebar-inner"><span class="eva-savebar-tip"><i class="ri-error-warning-line"></i>有未保存的修改</span></div>';
-    bar.querySelector('.eva-savebar-inner').appendChild(makeButton());
-    document.body.appendChild(bar);
-
-    // 入口二：标题行的吸顶按钮。浮动插在标题「之前」，标题那一行的行盒才会给它让出右边；
-    // 浮动之后补一个清除块——资料页有 hr.wp-header-end 顺手清掉，分类编辑页没有，
-    // 不清的话后面的 #ajax-response 和整个表单会绕着按钮排。
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', '表单操作');
+    bar.innerHTML = '<div class="eva-savebar-inner"><div class="eva-savebar-status"><strong class="eva-savebar-title"></strong><span class="eva-savebar-tip" role="status" aria-live="polite">尚未修改</span></div></div>';
     var heading = scope.heading
       ? document.querySelector(scope.heading)
       : (document.querySelector('.wrap > .wp-heading-inline') || document.querySelector('.wrap > h1'));
-    if (heading) {
-      var wrap = document.createElement('span');
-      wrap.className = 'eva-sticky-submit';
-      wrap.appendChild(makeButton());
-      heading.parentNode.insertBefore(wrap, heading);
-
-      // 清除块排在切换器之后：它和标题同属一行，也得在浮动的覆盖范围里。
-      var tabs = heading.parentNode.querySelector('[data-eva-tabs]');
-      var tail = tabs || heading;
-      var clear = document.createElement('div');
-      clear.className = 'eva-submit-clear';
-      tail.parentNode.insertBefore(clear, tail.nextSibling);
-    }
-
+    bar.querySelector('.eva-savebar-title').textContent = heading ? heading.textContent.trim() : '表单设置';
+    var tip = bar.querySelector('.eva-savebar-tip');
+    var button = makeButton();
+    bar.querySelector('.eva-savebar-inner').appendChild(button);
+    document.body.appendChild(bar);
     native.classList.add('eva-submit-native');
+    document.documentElement.classList.add('eva-savebar-on');
+
+    // 按实际高度预留正文空间，窄屏文字换行和安全区域也不会遮住最后一个字段。
+    function syncHeight() {
+      document.documentElement.style.setProperty('--eva-savebar-height', Math.ceil(bar.getBoundingClientRect().height) + 'px');
+    }
+    function syncButton() {
+      button.disabled = native.disabled;
+      button.querySelector('span').textContent = native.value || label;
+    }
+    syncHeight();
+    syncButton();
+    var sizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncHeight) : null;
+    if (sizeObserver) sizeObserver.observe(bar);
+    var buttonObserver = typeof MutationObserver !== 'undefined' ? new MutationObserver(syncButton) : null;
+    if (buttonObserver) buttonObserver.observe(native, { attributes: true, attributeFilter: ['disabled', 'value'] });
+    window.addEventListener('resize', syncHeight);
+    window.addEventListener('pagehide', function (event) {
+      if (event.persisted) return;
+      if (sizeObserver) sizeObserver.disconnect();
+      if (buttonObserver) buttonObserver.disconnect();
+      window.removeEventListener('resize', syncHeight);
+    });
 
     /*
-     * 脏状态：决定保存条冒不冒头，也决定离开页面要不要拦一下。
+     * 脏状态：更新操作栏提示，并决定离开页面要不要拦一下。
      *
      * Eva 字段由各自的 .eva-embed-root 上报「当前值是否偏离初始值」（见 createAppForRoot），
      * 改回原样就不再算改动；原生字段没法逐个比对，只认用户亲手触发的 input/change（isTrusted），
@@ -675,9 +684,8 @@
       if (roots) { roots.forEach(function (on) { if (on) { next = true; } }); }
       if (next === dirty) return;
       dirty = next;
-      bar.classList.toggle('is-on', dirty);
-      // 保存条是固定定位，会盖住页面最底部一条；由这个 class 给正文补出等高的下边距。
-      document.documentElement.classList.toggle('eva-savebar-on', dirty);
+      bar.classList.toggle('is-dirty', dirty);
+      tip.textContent = dirty ? '有未保存的修改' : '尚未修改';
     }
 
     function clearDirty() {

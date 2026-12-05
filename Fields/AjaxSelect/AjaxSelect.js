@@ -34,6 +34,7 @@
     return postType || 'post,page';
   }
   window.EvaFields.ajax_select = {
+    mixins: [window.EvaFloatingPanel],
     props: ['field', 'modelValue'],
     emits: ['update:modelValue'],
 
@@ -112,7 +113,7 @@
 
       // 功能：处理 on Doc Down 相关逻辑。
       onDocDown: function (e) {
-        if (this.open && this.$el && !this.$el.contains(e.target)) {
+        if (this.open && !this.containsFloatingTarget(e.target)) {
           this.close();
         }
       },
@@ -274,7 +275,7 @@
     template: [
       '<div class="eva-ajax-select" :class="{ \'is-open\': open, \'is-disabled\': field.disabled, \'is-multiple\': isMultiple }">',
       '  <div class="eva-ajax-trigger-wrap">',
-      '    <button type="button" class="eva-ajax-trigger" :disabled="field.disabled" @click="openMenu">',
+      '    <button type="button" ref="trigger" class="eva-ajax-trigger" :aria-expanded="open" :disabled="field.disabled" @click="openMenu">',
       '      <span v-if="!isMultiple" :class="{ \'is-placeholder\': isPlaceholder }">{{ valueLabel }}</span>',
       '      <span v-else-if="!selected.length" class="is-placeholder">{{ valueLabel }}</span>',
       '      <span v-else class="eva-ajax-tags">',
@@ -286,7 +287,8 @@
       '    </button>',
       '    <button v-if="values.length && !field.disabled" type="button" class="eva-ajax-clear" aria-label="清空" @click="clear"><i class="ri-close-line"></i></button>',
       '  </div>',
-      '  <div v-show="open" class="eva-ajax-panel">',
+      '<teleport :to="floatingTarget"><div ref="floating" class="eva-floating-panel" :style="floatingStyle">',
+      '  <div v-show="open" ref="panel" class="eva-ajax-panel">',
       '    <div class="eva-ajax-search">',
       '      <i class="ri-search-line"></i>',
       '      <input ref="search" type="text" v-model="query" :placeholder="Tv(field.search_placeholder || field.searchPlaceholder || \'输入关键词搜索…\')" @input="onInput">',
@@ -302,6 +304,7 @@
       '    </ul>',
       '    <div v-else class="eva-ajax-empty">没有匹配结果</div>',
       '  </div>',
+      '</div></teleport>',
       '</div>'
     ].join('\n')
   };

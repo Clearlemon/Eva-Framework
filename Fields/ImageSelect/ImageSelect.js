@@ -74,12 +74,27 @@
     return [];
   }
 
+  // 预览移出字段容器后，继续沿用嵌入式页面或暗色外壳的设计令牌。
+  function Zoom_Theme_Style(element) {
+    var style = {};
+    var computed = window.getComputedStyle(element);
+    for (var i = 0; i < computed.length; i++) {
+      var name = computed[i];
+      if (name.indexOf('--eva-') === 0) { style[name] = computed.getPropertyValue(name).trim(); }
+    }
+    style.fontFamily = computed.fontFamily;
+    style.fontSize = computed.fontSize;
+    style.lineHeight = computed.lineHeight;
+    style.colorScheme = computed.colorScheme;
+    return style;
+  }
+
   window.EvaFields.image_select = {
     props: ['field', 'modelValue'],
     emits: ['update:modelValue'],
     // 功能：初始化组件响应式状态与对外数据。
     data: function () {
-      return { zoomOption: null, query: '', loaded: {}, rootWidth: 0, extraOptions: [], ro: null };
+      return { zoomOption: null, zoomThemeStyle: {}, zoomTarget: 'body', query: '', loaded: {}, rootWidth: 0, extraOptions: [], ro: null };
     },
     computed: {
       // 功能：判断 is Multiple 状态。
@@ -226,9 +241,36 @@
       // 功能：判断 is Loaded 状态。
       isLoaded: function (option) { return !this.lazy || this.loaded[option.value] === true; },
       // 功能：打开 open Zoom 相关界面或状态。
-      openZoom: function (option) { if (option.url) { this.zoomOption = option; } },
+      openZoom: function (option, event) {
+        if (!option.url) { return; }
+        this._zoomTrigger = event && event.currentTarget ? event.currentTarget : document.activeElement;
+        this.zoomThemeStyle = Zoom_Theme_Style(this.$el);
+        this.zoomTarget = document.fullscreenElement || 'body';
+        this.zoomOption = option;
+        this.$nextTick(function () {
+          if (this.$refs.zoomClose) { this.$refs.zoomClose.focus({ preventScroll: true }); }
+        });
+      },
       // 功能：关闭 close Zoom 相关界面或状态。
-      closeZoom: function () { this.zoomOption = null; },
+      closeZoom: function () {
+        var trigger = this._zoomTrigger;
+        this._zoomTrigger = null;
+        this.zoomOption = null;
+        this.$nextTick(function () {
+          if (trigger && trigger.isConnected) { trigger.focus({ preventScroll: true }); }
+        });
+      },
+      onZoomKey: function (event) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          this.closeZoom();
+        } else if (event.key === 'Tab') {
+          // 预览中只有关闭按钮可聚焦，避免 Tab 穿过遮罩进入底层菜单。
+          event.preventDefault();
+          if (this.$refs.zoomClose) { this.$refs.zoomClose.focus(); }
+        }
+      },
       // 功能：处理 on Card Key 相关逻辑。
       onCardKey: function (e, option) {
         var k = e.key;
@@ -306,6 +348,7 @@
     },
     // 功能：组件挂载后执行初始化和事件绑定。
     mounted: function () {
+      document.addEventListener('fullscreenchange', this.closeZoom);
       var self = this;
       this.measure();
       if (typeof ResizeObserver !== 'undefined') {
@@ -318,6 +361,8 @@
     },
     // 功能：组件销毁前清理事件、计时器或临时状态。
     beforeUnmount: function () {
+      document.removeEventListener('fullscreenchange', this.closeZoom);
+      this._zoomTrigger = null;
       if (this.ro) { this.ro.disconnect(); this.ro = null; }
       if (this._onResize) { window.removeEventListener('resize', this._onResize); this._onResize = null; }
     },
@@ -344,7 +389,7 @@
       '            <span v-if="lazy && !isLoaded(option) && option.url" class="eva-is-skeleton" aria-hidden="true"></span>',
       '            <img v-if="option.url" :src="option.url" :alt="Tv(option.label)" :loading="lazy ? \'lazy\' : \'eager\'" :class="{ \'is-loading\': lazy && !isLoaded(option) }" @load="onImgLoad(option)">',
       '            <span v-else class="eva-is-placeholder"><i class="ri-image-line"></i></span>',
-      '            <button v-if="option.url && zoomEnabled && !field.disabled && !option.disabled" type="button" class="eva-is-zoom" :aria-label="\'放大 \' + Tv(option.label)" @click.stop="openZoom(option)" @keydown.enter.stop.prevent="openZoom(option)" @keydown.space.stop.prevent="openZoom(option)"><i class="ri-zoom-in-line"></i></button>',
+      '            <button v-if="option.url && zoomEnabled && !field.disabled && !option.disabled" type="button" class="eva-is-zoom" :aria-label="\'放大 \' + Tv(option.label)" @click.stop="openZoom(option, $event)" @keydown.enter.stop.prevent="openZoom(option, $event)" @keydown.space.stop.prevent="openZoom(option, $event)"><i class="ri-zoom-in-line"></i></button>',
       '            <span v-if="option.badge" class="eva-is-badge" :class="option.badgeTone ? \'is-\' + option.badgeTone : \'\'">{{ Tv(option.badge) }}</span>',
       '            <i v-if="isSelected(option)" class="eva-is-check ri-check-line" aria-hidden="true"></i>',
       '          </span>',
@@ -355,13 +400,15 @@
       '    </div>',
       '  </template>',
       '  <p v-if="!filteredOptions.length" class="eva-is-empty">{{ query ? (Tv(field.no_result_message || field.noResultMessage) || \'没有匹配的选项\') : (Tv(field.empty_message || field.emptyMessage) || \'暂无可选图片\') }}</p>',
-      '  <div v-if="zoomOption" class="eva-is-lightbox" role="dialog" aria-modal="true" @click.self="closeZoom">',
+      '  <teleport :to="zoomTarget">',
+      '  <div v-if="zoomOption" class="eva-is-lightbox" :style="zoomThemeStyle" role="dialog" aria-modal="true" :aria-label="Tv(zoomOption.label)" @click.self="closeZoom" @keydown="onZoomKey">',
       '    <div class="eva-is-lightbox-card">',
-      '      <button type="button" class="eva-is-lightbox-close" aria-label="关闭预览" @click="closeZoom"><i class="ri-close-line"></i></button>',
+      '      <button ref="zoomClose" type="button" class="eva-is-lightbox-close" aria-label="关闭预览" @click="closeZoom"><i class="ri-close-line"></i></button>',
       '      <img :src="zoomOption.url" :alt="Tv(zoomOption.label)">',
       '      <strong>{{ Tv(zoomOption.label) }}</strong>',
       '    </div>',
       '  </div>',
+      '  </teleport>',
       '</div>'
     ].join('\n')
   };

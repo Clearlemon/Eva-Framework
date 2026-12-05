@@ -53,6 +53,7 @@
         draggingUid: '',
         draggingMenuLocation: '',
         draggingSlot: '',
+        draggingIndex: -1,
         previewTimer: null,
         previewReady: false,
         previewSeq: 0,

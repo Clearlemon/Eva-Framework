@@ -28,7 +28,8 @@
         if (!this.menuActionKey) { return; }
         this._menuActionsOutside = function (event) {
           var panel = this.$refs.menuActionsPanel, trigger = this._menuActionsTrigger, editor = this.$refs.menuItemEditor;
-          var picker = this.menuEditOpen && event.target.closest && event.target.closest('.eva-link-picker-backdrop.is-portal');
+          // Portalled field pickers still belong to the open menu item editor.
+          var picker = this.menuEditOpen && event.target.closest && event.target.closest('.eva-link-picker-backdrop.is-portal, .eva-icon-popover.is-portal');
           if (picker || (editor && editor.contains(event.target))) { return; }
           if ((!panel || !panel.contains(event.target)) && (!trigger || !trigger.contains(event.target))) { this.closeMenuActions(false); }
         }.bind(this);
@@ -83,7 +84,7 @@
       if (event.defaultPrevented) { return; }
       var editor = this.$refs.menuItemEditor;
       var inEditor = editor && editor.contains(event.target);
-      var picker = this.menuEditOpen && event.target.closest && event.target.closest('.eva-link-picker-backdrop.is-portal');
+      var picker = this.menuEditOpen && event.target.closest && event.target.closest('.eva-link-picker-backdrop.is-portal, .eva-icon-popover.is-portal');
       if (picker) { return; }
       if (inEditor) {
         // 输入框和下拉组件自行处理方向键、Tab 和自己的 Escape。

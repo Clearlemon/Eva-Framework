@@ -1,0 +1,37 @@
+/* 顶层只负责锚点定位，面板保留原来的尺寸、颜色和展开动画。 */
+.eva-floating-panel {
+  position: fixed;
+  z-index: 2147483500;
+}
+.eva-floating-panel,
+.eva-floating-panel * {
+  box-sizing: border-box;
+}
+.eva-floating-panel > :is(.eva-select-panel, .eva-resource-panel, .eva-ajax-panel) {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: var(--eva-floating-height);
+}
+.eva-floating-panel :is(.eva-select-search, .eva-resource-search, .eva-ajax-search) {
+  flex-shrink: 0;
+}
+.eva-floating-panel :is(.eva-select-menu, .eva-resource-list, .eva-ajax-list) {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.eva-floating-panel > :is(.eva-link-picker, .eva-color-popover, .eva-datepicker-popover) {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: 100%;
+  max-height: var(--eva-floating-height);
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.eva-link-floating .eva-link-picker-current { overflow-wrap: anywhere; }
+.eva-floating-panel :is(input, select, textarea) { min-width: 0; max-width: 100%; }

@@ -17,10 +17,20 @@
     },
 
     modulesForTab: function () {
-      if (this.moduleTab !== 'components') { return []; }
+      return this.moduleTab === 'components' ? this.componentModules() : [];
+    },
+
+    componentModules: function () {
       return this.moduleList().filter(function (item) {
         return item.type !== 'wp_menu' && item.type !== 'wp_widgets';
       });
+    },
+
+    // 当前 Slot 的快捷新增沿用左侧组件库的可用模块。
+    slotModuleOptions: function () {
+      return this.componentModules().map(function (item) {
+        return { value: item.type, label: this.tv(item.label) };
+      }, this);
     },
 
     moduleGroups: function () {

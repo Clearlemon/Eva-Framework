@@ -11,6 +11,7 @@
       this.draggingMenuLocation = '';
       this.draggingSlot = '';
       this.draggingModule = type;
+      this.draggingIndex = -1;
       if (event.dataTransfer) {
         event.dataTransfer.effectAllowed = 'copy';
         event.dataTransfer.setData('text/plain', type);
@@ -20,6 +21,7 @@
 
     // 功能：拖拽结束后清理拖拽状态。
     onModuleDragEnd: function () {
+      this.draggingIndex = -1;
       this.draggingUid = '';
       this.draggingMenuLocation = '';
       this.draggingSlot = '';
@@ -41,9 +43,11 @@
       var location = !this.draggingUid && this.draggingModule === 'wp_menu' ? this.previewMenuLocationAt(event) : '';
       var target = this.draggingModule && !location ? this.previewModuleTargetAt(event) : null;
       var slot = target ? target.slot : '';
-      if (location !== this.draggingMenuLocation || slot !== this.draggingSlot) {
+      var index = target ? target.index : -1;
+      if (location !== this.draggingMenuLocation || slot !== this.draggingSlot || index !== this.draggingIndex) {
         this.draggingMenuLocation = location;
         this.draggingSlot = slot;
+        this.draggingIndex = index;
         this.sendPreviewDragState(!!this.draggingModule);
       }
     },
@@ -51,6 +55,7 @@
     // 离开画布时立即清除投放高亮，避免取消或跨面板拖动残留目标。
     onCanvasDragLeave: function (event) {
       if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) { return; }
+      this.draggingIndex = -1;
       this.draggingSlot = '';
       this.draggingMenuLocation = '';
       this.draggingWidgetArea = '';

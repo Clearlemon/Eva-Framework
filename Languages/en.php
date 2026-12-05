@@ -465,6 +465,7 @@ return [
     'pb_component_settings'   => 'Module settings',
     'pb_page_blocks'          => 'Page blocks',
     'pb_slot_structure'       => 'Current slot structure',
+    'pb_add_component'        => 'Add component',
     'pb_no_blocks'            => 'No blocks yet',
     'pb_slot_empty'           => 'This slot is empty',
     'pb_drop_here'            => 'Drop a module here',

@@ -220,6 +220,7 @@ class Standalone
         echo '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flag-icons@7/css/flag-icons.min.css">';
         echo '<link rel="stylesheet" href="' . esc_url(includes_url('css/dashicons.min.css')) . '?ver=' . EVA_FW_VERSION . '">';
         echo '<link rel="stylesheet" href="' . esc_url($css) . '">';
+        echo '<link rel="stylesheet" href="' . esc_url(EVA_FW_URL . 'assets/eva-floating-panel.css?ver=' . \Eva::asset_ver('assets/eva-floating-panel.css')) . '">';
         // 主色覆盖（用户挑的主题色 > 主题品牌色）：紧跟 eva.css 之后，等同后台的 wp_add_inline_style。
         // 值全部出自 sanitize_hex_color，可直接输出。
         $theme_color_css = \Eva::theme_color_css();
@@ -256,6 +257,7 @@ class Standalone
             wp_print_footer_scripts();
         }
         echo '<script src="' . esc_url($vue) . '"></script>';
+        echo '<script src="' . esc_url(EVA_FW_URL . 'assets/eva-floating-panel.js?ver=' . \Eva::asset_ver('assets/eva-floating-panel.js')) . '"></script>';
         // UI 库脚本（Libs/<name>/，先于字段与外壳）。
         foreach (\Eva::lib_assets() as $lib_name => $lib) {
             if ($lib['js']) {

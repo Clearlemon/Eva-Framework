@@ -40,6 +40,26 @@
 .eva-number-clear{display:grid;flex:0 0 30px;width:30px;height:30px;place-items:center;padding:0;border:1px solid var(--eva-border);border-left:0;background:var(--eva-surface);color:var(--eva-text-mute);cursor:pointer}.eva-number-clear:hover{color:var(--eva-primary);background:var(--eva-soft)}.eva-number-clear+.eva-input-affix.is-after{border-radius:0 6px 6px 0}
 .eva-choice-group.is-card{grid-template-columns:repeat(var(--eva-choice-columns,auto-fit),minmax(150px,1fr))}.eva-button-set.is-vertical{display:inline-flex;flex-direction:column}.eva-button-set.is-vertical button{width:100%;border-right:0;border-bottom:1px solid var(--eva-border)}.eva-button-set.is-vertical button:last-child{border-bottom:0}
 
+/* 横向满宽按钮按实际数量均分，内容长度和调用场景不再决定列宽。 */
+.eva-button-set.is-full:not(.is-vertical) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+  box-sizing: border-box;
+}
+.eva-button-set.is-full:not(.is-vertical) > button {
+  min-width: 0;
+  width: 100%;
+  padding-inline: 6px;
+}
+.eva-button-set.is-full:not(.is-vertical) > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Body portals also need the box model and form reset normally scoped to Eva. */
 .eva-link-picker-backdrop.is-portal,
 .eva-link-picker-backdrop.is-portal * {

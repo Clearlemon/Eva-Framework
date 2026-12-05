@@ -243,9 +243,21 @@
 
 .eva-pb-field {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 7px;
 }
+
+/* 字段跟随侧栏可用宽度；编辑器、表格自身仍可在内部滚动。 */
+.eva-pb-field > *, .eva-pb-fields .eva-advanced-child > * { min-width: 0; max-width: 100%; }
+.eva-pb-fields :is(.eva-color-control, .eva-link-actions) { flex-wrap: wrap; }
+.eva-pb-fields .eva-color-input { flex: 1 1 80px; }
+.eva-pb-fields :is(.eva-link-grid, .eva-advanced-grid) { min-width: 0; }
+.eva-pb-fields :is(.eva-box-field .eva-box-inputs, .eva-box-field.is-dimensions .eva-box-inputs) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.eva-pb-fields .eva-link-color-row { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.eva-pb-fields .eva-choice-item { max-width: 100%; overflow-wrap: anywhere; }
 
 /* 文章数量设置：宽屏三列并排，窄面板自动恢复单列。 */
 .eva-pb-fields:has(> .eva-pb-field--post-count) {
@@ -1605,6 +1617,50 @@ body.eva-pb-resizing * {
   min-width: 0;
   flex: 1;
 }
+
+.eva-pb-slot-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  gap: 8px;
+}
+
+.eva-pb-slot-item .eva-pb-tree-row { text-align: start; }
+.eva-pb-slot-item .eva-pb-tree-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.eva-pb-slot-remove {
+  display: grid;
+  min-block-size: 30px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--eva-border);
+  border-radius: 7px;
+  background: var(--eva-surface);
+  color: var(--eva-text-sub);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.eva-pb-slot-remove:hover {
+  border-color: var(--eva-danger);
+  background: var(--eva-danger-surface, var(--eva-surface));
+  color: var(--eva-danger);
+}
+
+.eva-pb-slot-item button:focus-visible { outline: 2px solid var(--eva-primary); outline-offset: -2px; }
+.eva-pb-slot-add { margin-block-start: 8px; }
+.eva-pb-slot-add .eva-select-trigger {
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--eva-primary);
+  font-size: 12px;
+}
+.eva-pb-slot-add .eva-select-trigger::before { content: '+'; font-size: 15px; line-height: 1; }
+.eva-pb-slot-add .eva-select-value.is-placeholder { flex: 0 1 auto; color: inherit; }
+.eva-pb-slot-add .eva-select-trigger:hover { border-color: var(--eva-primary); background: var(--eva-soft); }
 
 .eva-pb-panel label {
   display: flex;
@@ -3299,13 +3355,14 @@ body.eva-menu-dragging * {
 /* ui-style-guard: framework controls, 26px single-line height and token-based flat styling. */
 #eva-app .eva-pb { --eva-pb-control-height: 26px; --eva-pb-control-padding: 8px; }
 #eva-app .eva-pb :is(.eva-pb-menu-location-card, .eva-pb-menu-edit-popover, .eva-pb-menu-add-panel) { --eva-radius: 5px; }
-#eva-app .eva-pb :is(.eva-pb-menu-location-card, .eva-pb-menu-edit-popover, .eva-pb-menu-add-panel) :is(input:not([type]), input[type="text"], input[type="url"], input[type="email"], input[type="search"], input[type="number"], input[type="tel"], input[type="password"], .eva-select:not(.is-multiple) > .eva-select-trigger) {
+/* Composite search fields draw their frame on the wrapper, not the input. */
+#eva-app .eva-pb :is(.eva-pb-menu-location-card, .eva-pb-menu-edit-popover, .eva-pb-menu-add-panel) :is(input:not([type]), input[type="text"], input[type="url"], input[type="email"], input[type="search"], input[type="number"], input[type="tel"], input[type="password"], .eva-select:not(.is-multiple) > .eva-select-trigger):not(:where(.eva-pb-menu-add-search input)) {
   box-sizing: border-box; width: 100%; max-width: 100%; height: var(--eva-pb-control-height); min-height: var(--eva-pb-control-height);
   margin: 0; padding: 0 var(--eva-pb-control-padding); border: 1px solid var(--eva-border); border-radius: var(--eva-radius);
   background: var(--eva-soft); color: var(--eva-text); box-shadow: none; font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1.5;
   transition: border-color var(--eva-ease), background var(--eva-ease), box-shadow var(--eva-ease);
 }
-#eva-app .eva-pb :is(.eva-pb-menu-location-card, .eva-pb-menu-edit-popover, .eva-pb-menu-add-panel) :is(input:not([type]), input[type="text"], input[type="url"], input[type="email"], input[type="search"], input[type="number"], input[type="tel"], input[type="password"], .eva-select-trigger):focus,
+#eva-app .eva-pb :is(.eva-pb-menu-location-card, .eva-pb-menu-edit-popover, .eva-pb-menu-add-panel) :is(input:not([type]), input[type="text"], input[type="url"], input[type="email"], input[type="search"], input[type="number"], input[type="tel"], input[type="password"], .eva-select-trigger):not(:where(.eva-pb-menu-add-search input)):focus,
 #eva-app .eva-pb :is(.eva-pb-menu-location-card, .eva-pb-menu-edit-popover, .eva-pb-menu-add-panel) .eva-select.is-open > .eva-select-trigger {
   outline: none; border-color: var(--eva-primary); background: var(--eva-surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--eva-primary) 18%, transparent);
 }
@@ -3335,7 +3392,7 @@ body.eva-menu-dragging * {
 #eva-app .eva-pb .eva-pb-menu-edit-popover:has(.eva-select.is-open) .eva-pb-menu-edit-body { overflow: visible; }
 #eva-app .eva-pb .eva-pb-menu-add-search { height: var(--eva-pb-control-height); min-height: var(--eva-pb-control-height); padding: 0 var(--eva-pb-control-padding); border-radius: var(--eva-radius); background: var(--eva-soft); }
 #eva-app .eva-pb .eva-pb-menu-add-search input,
-#eva-app .eva-pb .eva-pb-menu-add-search input:focus { height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; outline: none; box-shadow: none; }
+#eva-app .eva-pb .eva-pb-menu-add-search input:focus { height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; outline: none; box-shadow: none; }
 #eva-app .eva-pb .eva-pb-menu-add-search:focus-within { border-color: var(--eva-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--eva-primary) 18%, transparent); }
 #eva-app .eva-pb .eva-pb-menu-registered-field .eva-icon-control { gap: 8px; }
 #eva-app .eva-pb .eva-pb-menu-registered-field :is(.eva-icon-preview, .eva-icon-open, .eva-icon-reset) { box-sizing: border-box; height: var(--eva-pb-control-height); min-height: var(--eva-pb-control-height); border-radius: var(--eva-radius); box-shadow: none; }

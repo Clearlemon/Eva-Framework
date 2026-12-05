@@ -466,6 +466,7 @@ return [
     'pb_component_settings'   => '모듈 설정',
     'pb_page_blocks'          => '페이지 블록',
     'pb_slot_structure'       => '현재 슬롯 구조',
+    'pb_add_component'        => '구성 요소 추가',
     'pb_no_blocks'            => '블록이 없습니다',
     'pb_slot_empty'           => '이 슬롯은 비어 있습니다',
     'pb_drop_here'            => '여기에 모듈을 놓으세요',

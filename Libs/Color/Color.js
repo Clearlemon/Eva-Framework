@@ -115,6 +115,7 @@
   }
 
   window.EvaUI.Color = {
+    mixins: [window.EvaFloatingPanel],
     props: {
       modelValue: { type: String, default: '' },
       alpha: { type: Boolean, default: true },
@@ -290,6 +291,7 @@
       document.removeEventListener('touchstart', this.onDocumentDown, true);
     },
     methods: {
+      floatingWidth: function () { return parseFloat(this.popoverWidth) || 280; },
       // 功能：处理 sync Draft 相关逻辑。
       syncDraft: function (value) {
         var parsed = Parse_Color(value);
@@ -316,7 +318,7 @@
       },
       // 功能：处理 on Document Down 相关逻辑。
       onDocumentDown: function (event) {
-        if (this.isInline || !this.open || !this.$el || this.$el.contains(event.target)) { return; }
+        if (this.isInline || !this.open || this.containsFloatingTarget(event.target)) { return; }
         this.close();
       },
       // 功能：处理 commit Text 相关逻辑。
@@ -438,12 +440,12 @@
     template: [
       '<div class="eva-color" :class="colorClass" :style="styleVars">',
       '  <div class="eva-color-control">',
-      '    <button type="button" class="eva-color-swatch" :disabled="disabled" :style="swatchStyle" @click="toggle" aria-label="选择颜色"></button>',
+      '    <button ref="trigger" type="button" class="eva-color-swatch" :disabled="disabled" :style="swatchStyle" @click="toggle" aria-label="选择颜色"></button>',
       '    <input v-if="showInput" class="eva-color-input" :disabled="disabled" :placeholder="placeholder || \'#FF4D7F\'" v-model="inputText" @change="commitText" @keydown.enter.prevent="commitText">',
       '    <div v-if="canSelectFormat" class="eva-color-format"><eva-select :options="formatOptions" :searchable="false" :model-value="format" @update:model-value="setFormatValue"></eva-select></div>',
       '    <button v-if="resettable" type="button" class="eva-color-reset" :disabled="disabled" @click="reset">{{ defaultText }}</button>',
       '  </div>',
-      '  <div v-show="panelOpen" class="eva-color-popover">',
+      '  <teleport :to="floatingTarget" :disabled="isInline"><div ref="floating" v-show="panelOpen" :class="isInline ? null : \'eva-floating-panel eva-color-floating\'" :style="isInline ? styleVars : Object.assign({}, styleVars, floatingStyle)"><div class="eva-color-popover">',
       '    <div class="eva-color-pop-head">',
       '      <span class="eva-color-pop-swatch" :style="{ background: draftText }"></span>',
       '      <strong>{{ draftText }}</strong>',
@@ -473,7 +475,7 @@
       '      <button v-if="clearable" type="button" class="eva-color-btn" :disabled="disabled" @click="clear">{{ clearText }}</button>',
       '      <button type="button" class="eva-color-btn is-primary" :disabled="disabled" @click="apply">{{ applyText }}</button>',
       '    </div>',
-      '  </div>',
+      '  </div></div></teleport>',
       '</div>'
     ].join('\n')
   };

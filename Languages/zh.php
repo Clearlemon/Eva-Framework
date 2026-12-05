@@ -471,6 +471,7 @@ return [
     'pb_component_settings'   => '组件设置',
     'pb_page_blocks'          => '页面区块',
     'pb_slot_structure'       => '当前 Slot 结构',
+    'pb_add_component'        => '添加组件',
     'pb_no_blocks'            => '暂无区块',
     'pb_slot_empty'           => '当前 Slot 暂无模块',
     'pb_drop_here'            => '拖拽模块到这里',
