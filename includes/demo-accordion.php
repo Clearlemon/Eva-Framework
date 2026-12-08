@@ -12,7 +12,7 @@ $eva_accordion_demo_base = [
     'mode_switch' => false, 'bulk_actions' => false, 'default_open' => false,
 ];
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id ?? 'eva_demo', [
     'id' => 'field-accordion',
     'title' => '手风琴折叠',
     'icon' => 'ri-menu-fold-line',

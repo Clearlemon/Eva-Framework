@@ -75,10 +75,14 @@ if (! function_exists('eva_demo_image_select_options')) {
 // 最后逐区追加字段（createSection）。
 // ============================================================================
 
+// 宿主可以为字段展示提供独立的容器 ID。
+$eva_demo_option_id = $eva_demo_option_id ?? 'eva_demo';
+$eva_demo_standalone = $eva_demo_standalone ?? ($eva_demo_option_id === 'eva_demo');
+
 // 1) 创建演示设置页容器：顶部工具栏入口 + 独立页模式。
-\Eva::createOptions('eva_demo', [
+\Eva::createOptions($eva_demo_option_id, [
     'menu_title' => 'Eva Framework',
-    'menu_slug'  => 'eva-framework',
+    'menu_slug'  => $eva_demo_standalone ? 'eva-framework' : $eva_demo_option_id,
     'location'   => 'admin_bar',
     'standalone' => true,
     'subtitle'   => '轻量 · 现代 · 好看的 WordPress 设置框架',
@@ -90,9 +94,9 @@ if (! function_exists('eva_demo_image_select_options')) {
 
 // 2) 左侧主菜单：展示通用字段与整页型组件（图标使用 Remix Icon）。
 // 「常规设置」对应下方同 id 的设置分组，其余入口分别展示字段和整页型组件。
-\Eva::addMenuItem('eva_demo', ['id' => 'general', 'label' => '常规设置', 'icon' => 'ri-equalizer-line']);
+\Eva::addMenuItem($eva_demo_option_id, ['id' => 'general', 'label' => '常规设置', 'icon' => 'ri-equalizer-line']);
 // Codex: field showcase menu
-\Eva::addMenuItem('eva_demo', [
+\Eva::addMenuItem($eva_demo_option_id, [
     'id'       => 'field-showcase',
     'label'    => ['zh' => '字段展示', 'en' => 'Field Showcase', 'ja' => 'フィールド表示', 'ko' => '필드 표시'],
     'icon'     => 'ri-input-method-line',
@@ -135,10 +139,10 @@ if (! function_exists('eva_demo_image_select_options')) {
     ],
 ]);
 // 页面构建器与主题备份都是整页型大字段，作为 Eva Framework 菜单底部的独立入口。
-\Eva::addMenuItem('eva_demo', ['id' => 'field-builder', 'label' => ['zh' => '页面构建器', 'en' => 'Page Builder', 'ja' => 'ページビルダー', 'ko' => '페이지 빌더'], 'icon' => 'ri-layout-masonry-line']);
-\Eva::addMenuItem('eva_demo', ['id' => 'backup', 'label' => ['zh' => '主题备份', 'en' => 'Theme Backup', 'ja' => 'テーマバックアップ', 'ko' => '테마 백업'], 'icon' => 'ri-database-2-line']);
-\Eva::addMenuItem('eva_demo', ['id' => 'admin-demo', 'label' => '业务页面示例', 'icon' => 'ri-dashboard-line']);
-\Eva::createSection('eva_demo', [
+\Eva::addMenuItem($eva_demo_option_id, ['id' => 'field-builder', 'label' => ['zh' => '页面构建器', 'en' => 'Page Builder', 'ja' => 'ページビルダー', 'ko' => '페이지 빌더'], 'icon' => 'ri-layout-masonry-line']);
+\Eva::addMenuItem($eva_demo_option_id, ['id' => 'backup', 'label' => ['zh' => '主题备份', 'en' => 'Theme Backup', 'ja' => 'テーマバックアップ', 'ko' => '테마 백업'], 'icon' => 'ri-database-2-line']);
+\Eva::addMenuItem($eva_demo_option_id, ['id' => 'admin-demo', 'label' => '业务页面示例', 'icon' => 'ri-dashboard-line']);
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'management-list-demo',
     'title' => '默认示例',
     'management_only' => true,
@@ -161,7 +165,7 @@ if (! function_exists('eva_demo_image_select_options')) {
         ],
     ]],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'admin-demo',
     'title' => '业务页面示例',
     'flush' => true,
@@ -171,7 +175,7 @@ if (! function_exists('eva_demo_image_select_options')) {
 ]);
 
 // 3) 常规设置分组：演示 text / switcher / select（含分组+可搜索）/ textarea 等基础字段。
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'     => 'general',
     'title'  => '常规设置',
     'icon'   => 'ri-equalizer-line',
@@ -190,7 +194,7 @@ if (! function_exists('eva_demo_image_select_options')) {
 
 // Codex: field showcase sections
 // 每个子菜单使用同 id 的 section，点击后直接展示对应字段组件。
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'    => 'field-text',
     'title' => ['zh' => '单行文本字段', 'en' => 'Text Fields', 'ja' => 'テキストフィールド', 'ko' => '텍스트 필드'],
     'icon'  => 'ri-text',
@@ -226,7 +230,7 @@ if (! function_exists('eva_demo_image_select_options')) {
     ],
 ]);
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'    => 'field-textarea',
     'title' => ['zh' => '多行文本字段', 'en' => 'Textarea Fields', 'ja' => 'テキストエリア', 'ko' => '텍스트 영역 필드'],
     'icon'  => 'ri-file-text-line',
@@ -252,7 +256,7 @@ if (! function_exists('eva_demo_image_select_options')) {
     ],
 ]);
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'    => 'field-switcher',
     'title' => ['zh' => '开关字段', 'en' => 'Switcher Fields', 'ja' => 'スイッチフィールド', 'ko' => '스위치 필드'],
     'icon'  => 'ri-toggle-line',
@@ -278,7 +282,7 @@ if (! function_exists('eva_demo_image_select_options')) {
         ['id' => 'switch_confirm', 'type' => 'switcher', 'title' => '危险操作确认', 'desc' => 'confirm_off 仅在关闭功能时要求用户二次确认。', 'default' => true, 'label' => '启用访问日志', 'confirm_off' => '关闭后将停止记录新的访问日志，确定继续吗？', 'show_status' => true, 'status_on' => '记录中', 'status_off' => '已停止', 'width' => '1/3'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'    => 'field-select',
     'title' => ['zh' => '选择字段', 'en' => 'Select Fields', 'ja' => '選択フィールド', 'ko' => '선택 필드'],
     'icon'  => 'ri-list-check-2',
@@ -345,7 +349,7 @@ if (! function_exists('eva_demo_image_select_options')) {
     ],
 ]);
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'    => 'field-color',
     'title' => ['zh' => '颜色字段', 'en' => 'Color Fields', 'ja' => 'カラーフィールド', 'ko' => '색상 필드'],
     'icon'  => 'ri-palette-line',
@@ -411,7 +415,7 @@ if (! function_exists('eva_demo_image_select_options')) {
         ['id' => 'color_disabled', 'type' => 'color', 'title' => '禁用状态', 'desc' => 'disabled = true 时只展示当前颜色，不允许打开或修改。', 'default' => '#94A3B8', 'disabled' => true, 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'    => 'field-html',
     'title' => ['zh' => 'HTML 内容字段', 'en' => 'HTML Content', 'ja' => 'HTML コンテンツ', 'ko' => 'HTML 콘텐츠'],
     'icon'  => 'ri-code-box-line',
@@ -421,7 +425,7 @@ if (! function_exists('eva_demo_image_select_options')) {
 ]);
 
 // 字段参数：演示通用字段行参数与各控件的专属参数。
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'     => 'field-params',
     'title'  => '字段参数',
     'icon'   => 'ri-settings-5-line',
@@ -463,7 +467,7 @@ if (! function_exists('eva_demo_image_select_options')) {
     ],
 ]);
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'     => 'field-image-select',
     'title'  => '图像选择',
     'icon'   => 'ri-image-line',
@@ -483,7 +487,7 @@ if (! function_exists('eva_demo_image_select_options')) {
     ],
 ]);
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'     => 'field-color-group',
     'title'  => '颜色组',
     'icon'   => 'ri-color-filter-line',
@@ -497,7 +501,7 @@ if (! function_exists('eva_demo_image_select_options')) {
     ],
 ]);
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'     => 'field-upload',
     'title'  => '媒体上传',
     'icon'   => 'ri-folder-image-line',
@@ -512,7 +516,7 @@ if (! function_exists('eva_demo_image_select_options')) {
     ],
 ]);
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'     => 'field-icon',
     'title'  => '图标选择',
     'icon'   => 'ri-star-line',
@@ -536,7 +540,7 @@ if (! function_exists('eva_demo_image_select_options')) {
 // 手风琴各项能力在独立示例中展示。
 require __DIR__ . '/demo-accordion.php';
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'     => 'field-builder',
     'title'  => '页面构建器',
     'icon'   => 'ri-layout-masonry-line',
@@ -555,7 +559,7 @@ require __DIR__ . '/demo-accordion.php';
     ],
 ]);
 
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'     => 'field-dependency',
     'title'  => '字段依赖',
     'icon'   => 'ri-git-branch-line',
@@ -588,7 +592,7 @@ require __DIR__ . '/demo-accordion.php';
         ]],
 
         ['id' => 'dep_cross_option_note', 'type' => 'text', 'title' => '跨 option 依赖', 'desc' => '读取当前 demo option 中“常规设置 > 启用示例功能”的已保存值。先保存常规设置并刷新页面，即可看到跨来源依赖效果。', 'default' => '外部 option 满足后显示', 'width' => 'full', 'visible_if' => [
-            ['source' => 'option', 'option' => 'eva_demo', 'key' => 'enable_feature', 'operator' => '==', 'value' => true],
+            ['source' => 'option', 'option' => $eva_demo_option_id, 'key' => 'enable_feature', 'operator' => '==', 'value' => true],
         ]],
 
         ['id' => 'dep_save_policy', 'type' => 'text', 'title' => '隐藏时不保存', 'desc' => '关闭 CSF 兼容开关后，此字段会隐藏，并因 save_when_hidden=false 在保存时从结果中跳过。', 'default' => '这个值只在字段显示时保存', 'width' => 'full', 'save_when_hidden' => false, 'dependency' => ['dep_enable_csf', '==', 'true']],
@@ -667,7 +671,7 @@ require __DIR__ . '/demo-accordion.php';
 ]);
 
 // 主题备份恢复：单字段整页应用。
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id'     => 'backup',
     'title'  => ['zh' => '主题备份恢复', 'en' => 'Theme Backup & Restore', 'ja' => 'テーマのバックアップと復元', 'ko' => '테마 백업 및 복원'],
     'fields' => [
@@ -677,7 +681,7 @@ require __DIR__ . '/demo-accordion.php';
 
 
 // 第二批：常用字段（Checkbox / Radio / Button Set / Number / Slider / Spinner / Date / Datetime / Link / Link Color）。
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-checkbox', 'title' => 'Checkbox / 多选框', 'icon' => 'ri-checkbox-multiple-line',
     'fields' => [
         ['id' => 'demo_checkbox_basic', 'type' => 'checkbox', 'title' => '基础多选', 'desc' => '标准列表，多选结果保存为数组。', 'options' => ['news' => '内容通知', 'security' => '安全提醒', 'product' => '产品更新', 'weekly' => '每周摘要'], 'default' => ['news', 'security'], 'width' => '1/2'],
@@ -690,7 +694,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_checkbox_empty', 'type' => 'checkbox', 'title' => '默认不选', 'desc' => '初始值为空数组，用户可按需选择。', 'inline' => true, 'options' => ['light' => '浅色模式', 'dark' => '深色模式', 'auto' => '跟随系统'], 'default' => [], 'width' => '1/2'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-radio', 'title' => 'Radio / 单选框', 'icon' => 'ri-radio-button-line',
     'fields' => [
         ['id' => 'demo_radio_basic', 'type' => 'radio', 'title' => '基础单选', 'options' => ['draft' => '草稿', 'review' => '等待审核', 'publish' => '立即发布'], 'default' => 'review', 'width' => '1/2'],
@@ -703,7 +707,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_radio_clearable_card', 'type' => 'radio', 'title' => '可取消卡片单选', 'desc' => '卡片模式同样支持再次点击取消。', 'card' => true, 'clearable' => true, 'columns' => 3, 'options' => ['light' => ['label' => '浅色', 'desc' => '明亮界面'], 'dark' => ['label' => '深色', 'desc' => '低光环境'], 'auto' => ['label' => '自动', 'desc' => '跟随系统']], 'default' => 'auto', 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-button-set', 'title' => 'Button Set / 按钮组', 'icon' => 'ri-layout-row-line',
     'fields' => [
         ['id' => 'demo_button_set_basic', 'type' => 'button_set', 'title' => '基础按钮组', 'options' => ['all' => '全部', 'enabled' => '已启用', 'disabled' => '已禁用'], 'default' => 'all', 'width' => '1/2'],
@@ -717,7 +721,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_button_set_clearable', 'type' => 'button_set', 'title' => '可取消按钮组', 'desc' => '再次点击当前按钮可清空选择。', 'clearable' => true, 'options' => ['day' => '日', 'week' => '周', 'month' => '月'], 'default' => 'week', 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-number', 'title' => 'Number / 数字', 'icon' => 'ri-numbers-line',
     'fields' => [
         ['id' => 'demo_number_basic', 'type' => 'number', 'title' => '基础数字', 'min' => 0, 'max' => 100, 'step' => 1, 'default' => 24, 'width' => '1/2'],
@@ -731,7 +735,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_number_empty', 'type' => 'number', 'title' => '允许空值', 'desc' => '不设置默认值，通过 placeholder 提示推荐范围。', 'min' => 1, 'max' => 999, 'placeholder' => '请输入 1–999', 'clearable' => true, 'default' => '', 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-slider', 'title' => 'Slider / 滑块', 'icon' => 'ri-equalizer-2-line',
     'fields' => [
         ['id' => 'demo_slider_basic', 'type' => 'slider', 'title' => '基础滑块', 'min' => 0, 'max' => 100, 'step' => 1, 'default' => 46, 'width' => '1/2'],
@@ -745,7 +749,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_slider_levels', 'type' => 'slider', 'title' => '语义刻度', 'desc' => '刻度可以使用业务文案并点击跳转。', 'min' => 1, 'max' => 5, 'step' => 1, 'marks' => [1 => '很低', 2 => '低', 3 => '中', 4 => '高', 5 => '很高'], 'default' => 3, 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-spinner', 'title' => 'Spinner / 步进器', 'icon' => 'ri-add-box-line',
     'fields' => [
         ['id' => 'demo_spinner_basic', 'type' => 'spinner', 'title' => '基础步进', 'min' => 0, 'max' => 20, 'step' => 1, 'default' => 5, 'width' => '1/2'],
@@ -759,7 +763,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_spinner_disabled', 'type' => 'spinner', 'title' => '禁用步进器', 'disabled' => true, 'min' => 0, 'max' => 10, 'default' => 4, 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-date', 'title' => 'Date / 日期', 'icon' => 'ri-calendar-line',
     'fields' => [
         ['id' => 'demo_date_basic', 'type' => 'date', 'title' => '选择日期', 'default' => current_time('Y-m-d'), 'format' => 'Y-m-d', 'width' => '1/2'],
@@ -773,7 +777,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_date_empty', 'type' => 'date', 'title' => '可清空日期', 'desc' => '无默认值，用户可选择后再清除。', 'placeholder' => '尚未安排日期', 'default' => '', 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-datetime', 'title' => 'Datetime / 日期时间', 'icon' => 'ri-calendar-schedule-line',
     'fields' => [
         ['id' => 'demo_datetime_basic', 'type' => 'datetime', 'title' => '日期与时间', 'default' => current_time('Y-m-d H:i'), 'format' => 'Y-m-d H:i', 'width' => '1/2'],
@@ -786,7 +790,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_datetime_empty', 'type' => 'datetime', 'title' => '可清空日期时间', 'placeholder' => '请选择执行时间', 'default' => '', 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-link', 'title' => 'Link / 链接', 'icon' => 'ri-links-line',
     'fields' => [
         ['id' => 'demo_link_basic', 'type' => 'link', 'title' => '结构化链接', 'desc' => '保存 URL、链接文字、打开方式、rel、title 与页面 ID。', 'default' => ['url' => 'https://example.com', 'text' => '访问示例站点', 'target' => '_blank', 'rel' => 'nofollow', 'title' => '示例链接', 'page' => 0]],
@@ -798,7 +802,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_link_internal', 'type' => 'link', 'title' => '站内资源链接', 'desc' => '选择文章、页面、分类或标签后自动填充 URL、标题和资源 ID。', 'internal_picker' => true, 'copyable' => true, 'default' => ['url' => '', 'text' => '', 'target' => '_self', 'rel' => '', 'title' => '', 'page' => 0, 'resource_type' => '', 'resource_id' => 0], 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-link-color', 'title' => 'Link Color / 链接颜色', 'icon' => 'ri-palette-line',
     'fields' => [
         ['id' => 'demo_link_color', 'type' => 'link_color', 'title' => '四态链接颜色', 'desc' => '分别设置默认、悬停、激活与已访问状态。', 'default' => ['normal' => '#2563EB', 'hover' => '#EC4899', 'active' => '#E11D48', 'visited' => '#8B5CF6'], 'presets' => ['#2563EB', '#EC4899', '#E11D48', '#8B5CF6', '#0EA5E9', '#22C55E']],
@@ -810,7 +814,7 @@ require __DIR__ . '/demo-accordion.php';
 ]);
 
 // 商业化字段覆盖：结构化字段、设计系统字段与 CSS 输出字段。
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-group', 'title' => 'Group / 字段组', 'icon' => 'ri-layout-grid-line',
     'fields' => [
         [
@@ -859,7 +863,7 @@ require __DIR__ . '/demo-accordion.php';
         ],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-repeater', 'title' => 'Repeater / 重复器', 'icon' => 'ri-list-unordered',
     'fields' => [
         [
@@ -927,7 +931,7 @@ require __DIR__ . '/demo-accordion.php';
         ],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-typography', 'title' => 'Typography / 字体排版', 'icon' => 'ri-font-size-2',
     'fields' => [
         [
@@ -963,7 +967,7 @@ require __DIR__ . '/demo-accordion.php';
         ],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-spacing', 'title' => 'Spacing / 间距', 'icon' => 'ri-expand-up-down-line',
     'fields' => [
         ['id' => 'demo_padding', 'type' => 'spacing', 'title' => '内边距', 'desc' => '四向输入、单位切换和数值联动。', 'output' => '.eva-demo-card', 'output_mode' => 'padding', 'default' => ['top' => 16, 'right' => 20, 'bottom' => 16, 'left' => 20, 'unit' => 'px', 'linked' => false], 'width' => '1/2'],
@@ -973,7 +977,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_spacing_negative', 'type' => 'spacing', 'title' => '负外边距 + 响应式单位', 'desc' => '外边距允许负值，支持 rem、%、vw 和 vh，适合叠层、偏移和响应式布局。', 'output' => '.eva-demo-card', 'output_mode' => 'margin', 'min' => -120, 'units' => ['px', 'rem', '%', 'vw', 'vh'], 'default' => ['top' => -8, 'right' => 0, 'bottom' => 16, 'left' => 0, 'unit' => 'px', 'linked' => false], 'width' => 'full'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-dimensions', 'title' => 'Dimensions / 尺寸', 'icon' => 'ri-ruler-line',
     'fields' => [
         ['id' => 'demo_dimensions', 'type' => 'dimensions', 'title' => '元素尺寸', 'desc' => '宽度、高度、最小宽度和最大宽度。', 'output' => '.eva-demo-card', 'default' => ['width' => 720, 'height' => '', 'min_width' => 280, 'max_width' => 1200, 'unit' => 'px', 'linked' => false]],
@@ -982,7 +986,7 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_dimensions_viewport', 'type' => 'dimensions', 'title' => '视口尺寸单位', 'desc' => '使用 vw / vh 配置随视口变化的宽高，适合首屏、弹窗和全屏模块。', 'show_min_width' => false, 'show_max_width' => false, 'units' => ['vw', 'vh', '%', 'px'], 'default' => ['width' => 80, 'height' => 60, 'min_width' => '', 'max_width' => '', 'unit' => 'vw'], 'width' => '1/2'],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-border', 'title' => 'Border / 边框', 'icon' => 'ri-checkbox-blank-line',
     'fields' => [
         [
@@ -1015,7 +1019,7 @@ require __DIR__ . '/demo-accordion.php';
         ],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-background', 'title' => 'Background / 背景', 'icon' => 'ri-landscape-line',
     'fields' => [
         [
@@ -1045,7 +1049,7 @@ require __DIR__ . '/demo-accordion.php';
         ],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-gallery', 'title' => 'Gallery / 图库', 'icon' => 'ri-gallery-line',
     'fields' => [
         [
@@ -1057,7 +1061,7 @@ require __DIR__ . '/demo-accordion.php';
         ],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-media', 'title' => 'Media / 媒体字段', 'icon' => 'ri-file-music-line',
     'fields' => [
         [
@@ -1104,7 +1108,7 @@ require __DIR__ . '/demo-accordion.php';
         ],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-sorter', 'title' => 'Sorter / Sortable 排序字段', 'icon' => 'ri-drag-move-2-line',
     'fields' => [
         [
@@ -1171,7 +1175,7 @@ require __DIR__ . '/demo-accordion.php';
         ],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-wp-editor', 'title' => 'WP Editor / 富文本编辑器', 'icon' => 'ri-file-edit-line',
     'fields' => [
         [
@@ -1191,7 +1195,7 @@ require __DIR__ . '/demo-accordion.php';
         ],
     ],
 ]);
-\Eva::createSection('eva_demo', [
+\Eva::createSection($eva_demo_option_id, [
     'id' => 'field-code-editor', 'title' => 'Code Editor / 代码编辑器', 'icon' => 'ri-code-s-slash-line',
     'fields' => [
         ['id' => 'demo_code_html', 'type' => 'code_editor', 'title' => 'HTML', 'mode' => 'html', 'rows' => 12, 'default' => '<section class="hero">Eva Framework</section>', 'width' => '1/2'],
@@ -1201,6 +1205,11 @@ require __DIR__ . '/demo-accordion.php';
         ['id' => 'demo_code_json', 'type' => 'code_editor', 'title' => 'JSON（基础校验）', 'mode' => 'json', 'rows' => 12, 'default' => "{\n  \"framework\": \"Eva\",\n  \"enabled\": true\n}", 'width' => 'full'],
     ],
 ]);
+
+// 资料与分类法示例只随独立演示容器注册。
+if (!$eva_demo_standalone) {
+    return;
+}
 
 // 用户资料页示例：对齐 CSF::createProfileOptions 的写法，值保存到 user_meta。
 \Eva::createProfileOptions('eva_demo_profile', [
