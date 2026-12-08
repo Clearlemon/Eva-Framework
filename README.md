@@ -1,7 +1,7 @@
 # Eva-Framework
 一个现代化、模块化且易扩展的 WordPress 设置框架，用于快速构建插件和主题的后台配置界面。
 
-独立安装并启用插件后，可在插件列表点击「设置」进入框架内置演示页，也可使用顶部工具栏的「Eva Framework」入口。主题实际设置页与演示页分别注册、分别保存。主题内嵌框架不自动加载演示。可通过 `eva_fw_demo_enabled` 过滤器关闭独立插件的默认演示，此时「设置」链接沿用已注册的实际设置容器。
+独立安装并启用插件后，可在插件列表点击「设置」进入框架内置演示页，也可使用顶部工具栏的「Eva Framework」入口。主题实际设置页与演示页分别注册、分别保存。主题内嵌框架不自动加载演示。可通过 `eva_fw_demo_enabled` 过滤器关闭内置演示及其「设置」入口。
 
 ## JavaScript 目录与职责
 
@@ -51,7 +51,7 @@ Media、Gallery 和 Upload 共用紧凑上传队列，最多同时传输 3 个�
 ```php
 'management_menu' => [
     ['id' => 'cards', 'label' => '卡密管理', 'icon' => 'ri-key-2-line', 'url' => admin_url('admin.php?page=lf_card_manage')],
-    ['id' => 'demo', 'label' => '授权管理示例', 'icon' => 'ri-shield-keyhole-line', 'section' => 'admin-demo'],
+    ['id' => 'records', 'label' => '记录管理', 'icon' => 'ri-file-list-3-line', 'section' => 'records'],
 ],
 ```
 

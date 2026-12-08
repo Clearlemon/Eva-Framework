@@ -88,7 +88,6 @@ $eva_demo_standalone = $eva_demo_standalone ?? ($eva_demo_option_id === 'eva_dem
     'subtitle'   => '轻量 · 现代 · 好看的 WordPress 设置框架',
     'management_menu' => [
         ['id' => 'management-list-demo', 'label' => '默认示例', 'icon' => 'ri-table-line', 'section' => 'management-list-demo'],
-        ['id' => 'authorization-demo', 'label' => '授权管理示例', 'icon' => 'ri-shield-keyhole-line', 'section' => 'admin-demo'],
     ],
 ]);
 
@@ -141,7 +140,6 @@ $eva_demo_standalone = $eva_demo_standalone ?? ($eva_demo_option_id === 'eva_dem
 // 页面构建器与主题备份都是整页型大字段，作为 Eva Framework 菜单底部的独立入口。
 \Eva::addMenuItem($eva_demo_option_id, ['id' => 'field-builder', 'label' => ['zh' => '页面构建器', 'en' => 'Page Builder', 'ja' => 'ページビルダー', 'ko' => '페이지 빌더'], 'icon' => 'ri-layout-masonry-line']);
 \Eva::addMenuItem($eva_demo_option_id, ['id' => 'backup', 'label' => ['zh' => '主题备份', 'en' => 'Theme Backup', 'ja' => 'テーマバックアップ', 'ko' => '테마 백업'], 'icon' => 'ri-database-2-line']);
-\Eva::addMenuItem($eva_demo_option_id, ['id' => 'admin-demo', 'label' => '业务页面示例', 'icon' => 'ri-dashboard-line']);
 \Eva::createSection($eva_demo_option_id, [
     'id' => 'management-list-demo',
     'title' => '默认示例',
@@ -164,14 +162,6 @@ $eva_demo_standalone = $eva_demo_standalone ?? ($eva_demo_option_id === 'eva_dem
             ]],
         ],
     ]],
-]);
-\Eva::createSection($eva_demo_option_id, [
-    'id' => 'admin-demo',
-    'title' => '业务页面示例',
-    'flush' => true,
-    'fields' => [
-        ['id' => 'admin_demo', 'type' => 'admin_demo', 'width' => 'full', 'save' => false],
-    ],
 ]);
 
 // 3) 常规设置分组：演示 text / switcher / select（含分组+可搜索）/ textarea 等基础字段。
