@@ -408,20 +408,7 @@
       if (this._menuMotionDisposed) {
         return;
       }
-      if (!this.usesSlots()) {
-        return;
-      }
-      this._previewCache = new Map();
-      var frame = this.$refs.previewFrame;
-      if (!frame) {
-        return;
-      }
-      this.previewReady = false;
-      try {
-        frame.contentWindow.location.reload();
-      } catch (e) {
-        frame.src = this.previewUrl();
-      }
+      this.reloadPreviewFrame();
     },
 
     /** 注册菜单保存参与者，恢复当前编辑器草稿。 */registerMenuSave: function () {

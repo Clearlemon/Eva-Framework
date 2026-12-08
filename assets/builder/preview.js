@@ -15,9 +15,177 @@
       try {
         var url = new URL(base, window.location.origin);
         url.searchParams.set('eva_preview_role', this.previewRole || 'current');
+        if (this.canvasMode === 'preview') {
+          url.searchParams.set('eva_builder_mode', 'preview');
+        } else {
+          url.searchParams.delete('eva_builder_mode');
+        }
         return url.toString();
       } catch (e) {
         return base;
+      }
+    },
+
+    setCanvasMode: function (mode) {
+      var changed = mode !== this.canvasMode;
+      if (mode === 'preview') {
+        if (changed) {
+          this._editPanels = { left: this.leftCollapsed, right: this.rightCollapsed };
+        }
+        this.finishSlotItemDrag();
+        this.leftCollapsed = true;
+        this.rightCollapsed = true;
+      } else if (changed && this._editPanels) {
+        this.leftCollapsed = this._editPanels.left;
+        this.rightCollapsed = this._editPanels.right;
+        this._editPanels = null;
+      }
+      if (!changed) {
+        return;
+      }
+      this.onModuleDragEnd();
+      this.onWidgetDragEnd();
+      this.canvasMode = mode;
+      this.reloadPreviewFrame();
+    },
+
+    // 重建 iframe 可从浏览过的页面返回当前构建目标，草稿继续由构建器持有。
+    reloadPreviewFrame: function () {
+      if (!this.usesSlots()) {
+        return;
+      }
+      this.cancelPreviewRequests();
+      this.previewReady = false;
+      this._previewDocument = null;
+      this._previewContainerRequest = null;
+      this._previewLocation = null;
+      this.previewSeq += 1;
+      this.previewFrameKey += 1;
+      this._previewCache = new Map();
+      if (this.containerPreviewRequest) {
+        this.queueContainerPreview(0);
+      }
+    },
+
+    // 只将草稿发送给已完成握手的画布文档。
+    currentPreviewFrame: function () {
+      var frame = this.$refs.previewFrame;
+      return this.previewReady && frame && this._previewDocument === frame.contentDocument ? frame : null;
+    },
+
+    locatePreviewTarget: function (kind, id) {
+      if (!this.usesSlots()) {
+        return;
+      }
+      if (this.canvasMode === 'preview' && !this.currentPreviewFrame()) {
+        this.reloadPreviewFrame();
+      }
+      this._previewLocation = { type: 'eva-builder-preview-locate', kind: kind, id: id };
+      this.sendPreviewLocation();
+    },
+
+    sendPreviewLocation: function () {
+      var frame = this.currentPreviewFrame();
+      if (frame && this._previewLocation) {
+        frame.contentWindow.postMessage(this._previewLocation, window.location.origin);
+        this._previewLocation = null;
+      }
+    },
+
+    handlePreviewLoad: function () {
+      if (!this.previewReady) {
+        return;
+      }
+      if (this.currentPreviewFrame()) {
+        this.queuePreview(0);
+      } else {
+        this.previewReady = false;
+        this._previewDocument = null;
+        this.previewSeq += 1;
+      }
+    },
+
+    queueContainerPreview: function (delay) {
+      if (this.containerPreviewTimer) {
+        clearTimeout(this.containerPreviewTimer);
+        this.containerPreviewTimer = null;
+      }
+      if (this.applyContainerPreviewInPlace()) {
+        return;
+      }
+      var wait = typeof delay === 'number' ? delay : 180;
+      this.containerPreviewTimer = setTimeout(this.reloadContainerPreview, wait);
+    },
+
+    // 同一份画布可接管已准备好的选项，其他改动继续走服务端预览。
+    applyContainerPreviewInPlace: function () {
+      var frame = this.currentPreviewFrame();
+      var previous = this._previewContainerRequest;
+      if (!frame || !previous || !this.containerPreviewRequest) {
+        return false;
+      }
+      var request = JSON.parse(this.containerPreviewRequest);
+      if (request.url !== previous.url || request.optionId !== previous.optionId || request.fieldId !== previous.fieldId) {
+        return false;
+      }
+      if (JSON.stringify(request.values) === JSON.stringify(previous.values)) {
+        return true;
+      }
+      var event = new frame.contentWindow.CustomEvent('eva-builder-container-preview-update', {
+        cancelable: true,
+        detail: { values: request.values, previous: previous.values }
+      });
+      if (frame.contentDocument.dispatchEvent(event)) {
+        return false;
+      }
+      this._previewContainerRequest = request;
+      if (this.canvasMode === 'edit') {
+        this.sendPreviewMenuState();
+        this.sendPreviewWidgetState();
+      }
+      return true;
+    },
+
+    // 草稿只随本次同源 iframe 预览请求发送。
+    reloadContainerPreview: function () {
+      this.containerPreviewTimer = null;
+      var frame = this.$refs.previewFrame;
+      if (!frame || !this.containerPreviewRequest) {
+        return;
+      }
+
+      var request = JSON.parse(this.containerPreviewRequest);
+      this.cancelPreviewRequests();
+      this.previewReady = false;
+      this.previewSeq += 1;
+      this._previewCache = new Map();
+
+      var form = document.createElement('form');
+      form.method = 'POST';
+      form.action = request.url;
+      form.target = frame.name;
+      form.hidden = true;
+
+      var fields = {
+        eva_builder_container_nonce: cfg.nonce,
+        eva_builder_container_option: request.optionId,
+        eva_builder_container_field: request.fieldId,
+        eva_builder_container_values: JSON.stringify(request.values)
+      };
+      Object.keys(fields).forEach(function (name) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = fields[name];
+        form.appendChild(input);
+      });
+
+      document.body.appendChild(form);
+      try {
+        form.submit();
+        this._previewContainerRequest = request;
+      } finally {
+        form.remove();
       }
     },
 
@@ -39,16 +207,27 @@
       if (!frame || event.source !== frame.contentWindow) {
         return;
       }
-      if (event.data.type === 'eva-builder-module-drag') {
-        this.handleModulePointerDrag(event.data);
-        return;
-      }
       if (event.data.type === 'eva-builder-preview-ready') {
+        var doc = frame.contentDocument;
+        if (!doc || event.data.mode !== this.canvasMode || !doc.body || !doc.body.classList.contains('eva-builder-preview')) {
+          return;
+        }
+        this._previewDocument = doc;
         this.previewReady = true;
         this.queuePreview(0);
-        this.sendPreviewMenuState();
-        this.sendPreviewWidgetState();
-        this.sendPreviewDragState(!!this.draggingModule);
+        if (this.canvasMode === 'edit') {
+          this.sendPreviewMenuState();
+          this.sendPreviewWidgetState();
+          this.sendPreviewDragState(!!this.draggingModule);
+        }
+        this.sendPreviewLocation();
+        return;
+      }
+      if (this.canvasMode !== 'edit' || !this.currentPreviewFrame()) {
+        return;
+      }
+      if (event.data.type === 'eva-builder-module-drag') {
+        this.handleModulePointerDrag(event.data);
         return;
       }
       if (event.data.type === 'eva-builder-structure-select') {
@@ -116,7 +295,7 @@
       if (this.previewTimer) {
         clearTimeout(this.previewTimer);
       }
-      if (this.previewReady) {
+      if (this.currentPreviewFrame()) {
         this.postPreviewHtml(this.optimisticSlots());
       }
       var wait = typeof delay === 'number' ? delay : 180;
@@ -189,8 +368,8 @@
 
     // 功能：向 iframe 发送 HTML 更新。
     postPreviewHtml: function (slots, structures) {
-      var frame = this.$refs.previewFrame;
-      if (!frame || !frame.contentWindow) {
+      var frame = this.currentPreviewFrame();
+      if (!frame) {
         return;
       }
       frame.contentWindow.postMessage({
@@ -325,11 +504,7 @@
 
     // 功能：请求 PHP 渲染未保存内容，再 postMessage 给 iframe。
     renderPreview: function () {
-      if (!this.usesSlots() || !cfg.restActions || !this.previewReady) {
-        return;
-      }
-      var frame = this.$refs.previewFrame;
-      if (!frame || !frame.contentWindow) {
+      if (!this.usesSlots() || !cfg.restActions || !this.currentPreviewFrame()) {
         return;
       }
       var seq = ++this.previewSeq;
@@ -402,6 +577,10 @@
     },
 
     /** 清理预览防抖和未完成的渲染请求。 */cancelPreviewRequests: function () {
+      if (this.containerPreviewTimer) {
+        clearTimeout(this.containerPreviewTimer);
+        this.containerPreviewTimer = null;
+      }
       if (this.previewTimer) {
         clearTimeout(this.previewTimer);
       }

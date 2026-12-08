@@ -1078,6 +1078,7 @@ if (! class_exists('Eva')) {
                 'restUrl'         => esc_url_raw(rest_url()),
                 'restNonce'       => wp_create_nonce('wp_rest'),
                 'restActions'     => \Eva\Framework\Rest::config(),
+                'builderHomeUrl'  => esc_url_raw(home_url('/')),
                 'builderPreviewUrl' => esc_url_raw(add_query_arg('eva_builder_preview', '1', home_url('/'))),
                 'builderPreviewRoles' => self::builder_preview_roles(),
                 'builderPreviewRole'  => 'current',
@@ -1428,6 +1429,7 @@ if (! class_exists('Eva')) {
          * 显式注册过 menu（createOptions 的 menu 参数或 addMenuItem）时原样使用；
          * 没注册时按 CSF 的方式由分区生成：每个分区一项，带 parent 的分区挂到父分区下成为二级菜单，
          * 同级按 priority 升序（未写 priority 的按注册顺序排在后面）。
+         * management_only 设为 true 的分区交由管理菜单导航。
          *
          * @param array $opt      设置页配置。
          * @param array $sections 已归一化的分区（都有 id）。
@@ -1443,7 +1445,7 @@ if (! class_exists('Eva')) {
             $children = [];
             $order    = 100;
             foreach ((array) $sections as $section) {
-                if (! is_array($section) || empty($section['id'])) {
+                if (! is_array($section) || empty($section['id']) || ! empty($section['management_only'])) {
                     continue;
                 }
                 $item = [
@@ -1951,6 +1953,42 @@ if (! class_exists('Eva')) {
                 $GLOBALS['eva_builder_preview_authorized'] = true;
             }
             return $allowed;
+        }
+
+        /** Read the authorized container draft for this frontend request. */
+        public static function builder_preview_container_values($option_id, $field_id)
+        {
+            if (! isset($_POST['eva_builder_container_values']) ||
+                ! current_user_can('manage_options') || ! self::is_builder_preview()) {
+                return [];
+            }
+
+            $nonce = $_POST['eva_builder_container_nonce'] ?? '';
+            if (! is_string($nonce) || ! wp_verify_nonce(wp_unslash($nonce), 'eva_fw_guide') ||
+                ($_POST['eva_builder_container_option'] ?? null) !== $option_id ||
+                ($_POST['eva_builder_container_field'] ?? null) !== $field_id) {
+                return [];
+            }
+
+            $raw = $_POST['eva_builder_container_values'];
+            $values = is_string($raw) ? \Eva\Framework\Rest::decode($raw) : null;
+            if (! is_array($values)) {
+                return [];
+            }
+
+            $option = self::get_resolved($option_id);
+            foreach (self::builder_fields($option['sections'] ?? []) as $builder) {
+                if (($builder['id'] ?? '') !== $field_id || ($builder['container_preview'] ?? false) !== true) {
+                    continue;
+                }
+
+                $fields = array_filter((array) ($builder['container_fields'] ?? []), static function ($field) use ($values) {
+                    return isset($field['id']) && array_key_exists($field['id'], $values);
+                });
+                return \Eva\Framework\Data::sanitize_by_sections([['fields' => $fields]], $values);
+            }
+
+            return [];
         }
 
         /**

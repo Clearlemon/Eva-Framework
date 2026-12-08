@@ -29,7 +29,7 @@
     // 当前 Slot 的快捷新增沿用左侧组件库的可用模块。
     slotModuleOptions: function () {
       return this.componentModules().map(function (item) {
-        return { value: item.type, label: this.tv(item.label) };
+        return { value: item.type, label: this.tv(item.label), icon: item.icon };
       }, this);
     },
 
@@ -74,18 +74,18 @@
 
     // 功能：切换页面，同时把 slot 与选中项复位。
     switchPage: function (id) {
-      this.previewReady = false;
+      this.finishSlotItemDrag();
       this.activePage = id;
       this.activeSlot = '';
       this.selectedUid = '';
       this.selectedStructureId = '';
       this.pageMenuOpen = false;
-      this.queuePreview(0);
+      this.reloadPreviewFrame();
     },
 
     // 功能：Builder 可编辑的 hook slot 清单（多页面模式下取当前页面的）。
-    slots: function () {
-      var page = this.currentPage();
+    slots: function (page) {
+      page = page || this.currentPage();
       var slots = page ? page.slots : (Array.isArray(this.field.slots) ? this.field.slots : []);
       if (!slots.length) {
         slots = [{ id: 'main', label: '页面内容' }];
@@ -101,10 +101,8 @@
     // 功能：当前正在编辑的 hook slot。
     currentSlotId: function () {
       var slots = this.slots();
-      if (!this.activeSlot && slots.length) {
-        this.activeSlot = slots[0].id;
-      }
-      return this.activeSlot || 'main';
+      var activeSlot = this.activeSlot;
+      return slots.some(function (slot) { return slot.id === activeSlot; }) ? activeSlot : slots[0].id;
     },
 
     // 功能：判断当前字段是否启用 slots 保存结构。
@@ -122,7 +120,8 @@
           slots[slot] = Array.isArray(this.modelValue.slots[slot]) ? this.modelValue.slots[slot] : [];
         }, this);
       } else if (Array.isArray(this.modelValue)) {
-        slots[this.currentSlotId()] = this.modelValue;
+        // 旧数组始终属于默认位置，切换面板不迁移组件。
+        slots[this.slots(this.pages()[0])[0].id] = this.modelValue;
       }
       return { slots: slots };
     },
@@ -255,17 +254,16 @@
       }
     },
 
-    // 功能：上移 / 下移实例（dir = -1 / 1）。
-    moveItem: function (uid, dir) {
+    // 功能：移动实例，保留中间其他组件的相对顺序。
+    moveItem: function (uid, offset) {
       var next = clone(this.items());
-      var idx = -1;
-      for (var i = 0; i < next.length; i++) { if (next[i].uid === uid) { idx = i; break; } }
-      var target = idx + dir;
-      if (idx < 0 || target < 0 || target >= next.length) { return; }
-      var tmp = next[idx];
-      next[idx] = next[target];
-      next[target] = tmp;
+      var index = next.findIndex(function (item) { return item.uid === uid; });
+      var target = index + offset;
+      if (index < 0 || !Number.isInteger(target) || target < 0 || target >= next.length || index === target) { return false; }
+      var item = next.splice(index, 1)[0];
+      next.splice(target, 0, item);
       this.emitItems(next);
+      return true;
     },
 
     // 功能：复制实例。

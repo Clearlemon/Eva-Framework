@@ -130,7 +130,13 @@ class SaveHistory
             foreach ($rows as $row) {
                 if ($row['id'] !== $id) { continue; }
                 $payload = $row['payload'];
-                if ($row['kind'] === 'builder') { $payload['values'] = self::builder_values($builder['field'], $payload['values']); }
+                if ($row['kind'] === 'builder') {
+                    $payload['values'] = apply_filters(
+                        'eva_' . $option_id . '_builder_history_values',
+                        self::builder_values($builder['field'], $payload['values']),
+                        $field_id
+                    );
+                }
                 if ($row['kind'] === 'menu') {
                     $current = MenuEditor::history_payload($payload['location_id'], $payload['menu_id']);
                     if (is_wp_error($current)) { return \Eva\Framework\Rest::error(['message' => '该菜单或菜单位置已不存在。'], 409); }

@@ -5,6 +5,78 @@
 
   runtime.drag = {
 
+    startSlotItemDrag: function (event, uid, slot) {
+      if (this.slotItemDrag || !event.isPrimary || event.button !== 0) { return; }
+      var handle = event.currentTarget;
+      this.slotItemDrag = {
+        uid: uid,
+        slot: slot,
+        handle: handle,
+        list: handle.closest('.eva-pb-slot-list'),
+        pointerId: event.pointerId,
+        y: event.clientY,
+        active: false,
+        index: -1
+      };
+      event.preventDefault();
+      handle.focus({ preventScroll: true });
+      handle.setPointerCapture(event.pointerId);
+    },
+
+    // 命中位置按每行中线划分，行间留白也可作为投放位置。
+    slotItemDropIndex: function (drag, event, scroll) {
+      if (!drag.list.isConnected || drag.slot !== this.currentSlotId()) { return -1; }
+      var panel = drag.list.closest('.eva-pb-right');
+      var viewport = panel.getBoundingClientRect();
+      if (event.clientX < viewport.left || event.clientX > viewport.right ||
+          event.clientY < viewport.top || event.clientY > viewport.bottom) { return -1; }
+      if (scroll) {
+        if (event.clientY < viewport.top + 36) { panel.scrollTop -= 14; }
+        if (event.clientY > viewport.bottom - 36) { panel.scrollTop += 14; }
+      }
+      var bounds = drag.list.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top - 4 || event.clientY > bounds.bottom + 4) { return -1; }
+
+      var rows = Array.from(drag.list.querySelectorAll('.eva-pb-slot-item'));
+      var from = rows.indexOf(drag.handle.closest('.eva-pb-slot-item'));
+      var index = rows.findIndex(function (row) {
+        var rect = row.getBoundingClientRect();
+        return event.clientY < rect.top + rect.height / 2;
+      });
+      if (index < 0) { index = rows.length; }
+      return from < 0 || index === from || index === from + 1 ? -1 : index;
+    },
+
+    onSlotItemDragMove: function (event) {
+      var drag = this.slotItemDrag;
+      if (!drag || event.pointerId !== drag.pointerId ||
+          (!drag.active && Math.abs(event.clientY - drag.y) < 5)) { return; }
+      drag.active = true;
+      drag.index = this.slotItemDropIndex(drag, event, true);
+    },
+
+    finishSlotItemDrag: function (event, drop) {
+      var drag = this.slotItemDrag;
+      if (!drag || (event && event.pointerId !== undefined && event.pointerId !== drag.pointerId)) { return; }
+      var index = drop && drag.active ? this.slotItemDropIndex(drag, event, false) : -1;
+      this.slotItemDrag = null;
+      if (drag.handle.hasPointerCapture(drag.pointerId)) { drag.handle.releasePointerCapture(drag.pointerId); }
+      if (event && event.key === 'Escape') { event.preventDefault(); }
+      if (index < 0) { return; }
+
+      var from = this.items().findIndex(function (item) { return item.uid === drag.uid; });
+      if (from >= 0) { this.moveItem(drag.uid, index - from - (index > from ? 1 : 0)); }
+    },
+
+    keyboardSlotItemMove: function (event, uid, offset) {
+      if (this.slotItemDrag || !this.moveItem(uid, offset)) { return; }
+      var handle = event.currentTarget;
+      this.$nextTick(function () {
+        if (handle.isConnected) { handle.focus({ preventScroll: true }); }
+      });
+    },
+
     // 功能：开始从左侧模块库拖拽模块。
     onModuleDragStart: function (event, type) {
       this.draggingUid = '';
@@ -31,6 +103,7 @@
 
     // 功能：拖入画布时标记为复制操作。
     onCanvasDragOver: function (event) {
+      if (this.canvasMode === 'preview') { return; }
       if (this.draggingWidget) {
         if (event.dataTransfer) { event.dataTransfer.dropEffect = this.draggingWidget.operation === 'add' ? 'copy' : 'move'; }
         var area = this.previewWidgetAreaAt(event);
@@ -152,6 +225,7 @@
 
     // 功能：拖入实际命中的区域；无 iframe 的画布仍加入当前列表。
     onCanvasDrop: function (event) {
+      if (this.canvasMode === 'preview') { return; }
       if (this.draggingWidget) { this.dropWidget(this.previewWidgetAreaAt(event)); return; }
       var type = this.draggedModuleType(event);
       if (!type) { return; }

@@ -65,6 +65,7 @@ class Assets
             'border' => ['color', 'select', 'spinner'],
             'typography' => ['select', 'color', 'spinner', 'text'],
             'color_group' => ['color'], 'color_set' => ['color'], 'link_color' => ['color'],
+            'management_list_demo' => ['management_list'],
         ];
         foreach ($types as $type) {
             foreach ($dependencies[$type] ?? [] as $dependency) {

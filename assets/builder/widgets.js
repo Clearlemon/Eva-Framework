@@ -86,11 +86,7 @@
         this.availableWidgets = Array.isArray(json.data.available) ? json.data.available : [];
         this.widgetArea = json.data.area_id || area;
         this.widgetsStatus = operation === 'add' ? '已添加。需要填写内容的小工具，请在小工具编辑器中配置。' : (operation === 'remove' ? '已从区域删除，配置保留在未启用的小工具中。' : '位置已保存。');
-        var frame = this.$refs.previewFrame;
-        if (frame && frame.contentWindow) {
-          this.previewReady = false;
-          frame.contentWindow.location.reload();
-        }
+        this.reloadPreviewFrame();
       }.bind(this)).catch(function (error) {
         if (!this._widgetsDisposed) { this.widgetsError = error.message || '小工具保存失败，请重试。'; this.widgetsStatus = ''; }
       }.bind(this)).finally(function () { if (!this._widgetsDisposed) { this.widgetsSaving = false; } }.bind(this));

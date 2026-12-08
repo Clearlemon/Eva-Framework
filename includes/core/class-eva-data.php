@@ -504,7 +504,7 @@ class Data
             return false;
         }
         $type = \Eva::normalizeFieldType(isset($field['type']) ? $field['type'] : 'text');
-        return ! in_array($type, ['html', 'theme_backup', 'callback', 'heading', 'subheading', 'submessage', 'notice'], true);
+        return ! in_array($type, ['html', 'theme_backup', 'management_list', 'management_list_demo', 'callback', 'heading', 'subheading', 'submessage', 'notice'], true);
     }
 
     /**

@@ -83,6 +83,7 @@ if (! function_exists('eva_demo_image_select_options')) {
     'standalone' => true,
     'subtitle'   => '轻量 · 现代 · 好看的 WordPress 设置框架',
     'management_menu' => [
+        ['id' => 'management-list-demo', 'label' => '默认示例', 'icon' => 'ri-table-line', 'section' => 'management-list-demo'],
         ['id' => 'authorization-demo', 'label' => '授权管理示例', 'icon' => 'ri-shield-keyhole-line', 'section' => 'admin-demo'],
     ],
 ]);
@@ -137,6 +138,29 @@ if (! function_exists('eva_demo_image_select_options')) {
 \Eva::addMenuItem('eva_demo', ['id' => 'field-builder', 'label' => ['zh' => '页面构建器', 'en' => 'Page Builder', 'ja' => 'ページビルダー', 'ko' => '페이지 빌더'], 'icon' => 'ri-layout-masonry-line']);
 \Eva::addMenuItem('eva_demo', ['id' => 'backup', 'label' => ['zh' => '主题备份', 'en' => 'Theme Backup', 'ja' => 'テーマバックアップ', 'ko' => '테마 백업'], 'icon' => 'ri-database-2-line']);
 \Eva::addMenuItem('eva_demo', ['id' => 'admin-demo', 'label' => '业务页面示例', 'icon' => 'ri-dashboard-line']);
+\Eva::createSection('eva_demo', [
+    'id' => 'management-list-demo',
+    'title' => '默认示例',
+    'management_only' => true,
+    'flush' => true,
+    'fields' => [[
+        'id' => 'management_list_demo_settings',
+        'type' => 'tabbed',
+        'class' => 'eva-management-pages',
+        'width' => 'full',
+        'default' => ['show_owner' => 1, 'allow_batch_pause' => 1],
+        'default_tab' => 1,
+        'tabs' => [
+            ['title' => '设置', 'fields' => [
+                ['id' => 'show_owner', 'type' => 'switcher', 'label' => '显示登记人', 'size' => 'small', 'width' => 'full', 'default' => 1],
+                ['id' => 'allow_batch_pause', 'type' => 'switcher', 'label' => '批量暂停授权', 'size' => 'small', 'width' => 'full', 'default' => 1],
+            ]],
+            ['title' => '列表', 'fields' => [
+                ['id' => 'management_list_demo_records', 'type' => 'management_list_demo', 'settings_key' => 'management_list_demo_settings', 'width' => 'full', 'save' => false],
+            ]],
+        ],
+    ]],
+]);
 \Eva::createSection('eva_demo', [
     'id' => 'admin-demo',
     'title' => '业务页面示例',

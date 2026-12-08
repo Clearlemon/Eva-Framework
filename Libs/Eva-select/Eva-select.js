@@ -12,7 +12,7 @@
  * - 支持 ArrowUp / ArrowDown / Enter / Space / Escape。
  *
  * 选项格式：
- * - 数组：`['a', 'b']` 或 `[{ value: 'a', label: 'A', disabled: true }]`。
+ * - 数组：`['a', 'b']` 或 `[{ value: 'a', label: 'A', disabled: true, icon: 'ri-layout-line' }]`。
  * - 对象：`{ a: 'A', b: 'B' }`。
  * - 分组对象：`{ 分组名: { a: 'A', b: 'B' } }`，兼容 CSF optgroup 写法。
  *
@@ -28,8 +28,11 @@
     var its = [];
     if (Array.isArray(obj)) {
       obj.forEach(function (x) {
-        if (x && typeof x === 'object') { its.push({ value: x.value, label: x.label, disabled: !!x.disabled }); }
-        else { its.push({ value: x, label: x }); }
+        if (x && typeof x === 'object') {
+          its.push({ value: x.value, label: x.label, disabled: !!x.disabled, icon: typeof x.icon === 'string' ? x.icon : '' });
+        } else {
+          its.push({ value: x, label: x });
+        }
       });
     } else if (obj && typeof obj === 'object') {
       for (var k in obj) {
@@ -41,7 +44,7 @@
 
   window.EvaUI.Select = {
     mixins: [window.EvaFloatingPanel],
-    props: ['motion', 'modelValue', 'options', 'placeholder', 'searchable', 'emptyMessage', 'multiple', 'sortable', 'disabled'],
+    props: ['motion', 'modelValue', 'options', 'placeholder', 'searchable', 'emptyMessage', 'multiple', 'sortable', 'disabled', 'panelClass'],
     emits: ['update:modelValue'],
     // 功能：初始化组件响应式状态与对外数据。
     data: function () {
@@ -89,7 +92,7 @@
           var its = [];
           g.items.forEach(function (it) {
             if (q && String(it.label).toLowerCase().indexOf(q) === -1) { return; }
-            its.push({ value: it.value, label: it.label, disabled: !!it.disabled, i: idx });
+            its.push({ value: it.value, label: it.label, disabled: !!it.disabled, icon: it.icon, i: idx });
             idx++;
           });
           if (its.length) { out.push({ label: g.label, items: its }); }
@@ -150,6 +153,9 @@
       }
     },
     watch: {
+      disabled: function (value) {
+        if (value && this.open) { this.close(); }
+      },
       // 搜索词变化后重置键盘高亮到第一项，避免 active 指向已被过滤掉的旧项。
       query: function () {
         this.active = this.flatItems.length ? 0 : -1;
@@ -290,6 +296,7 @@
       '<div class="eva-select" :class="{ \'is-open\': open, \'is-multiple\': isMultiple, \'is-disabled\': disabled }">',
       '  <button type="button" ref="trigger" class="eva-select-trigger" aria-haspopup="listbox"',
       '          :aria-expanded="open ? \'true\' : \'false\'" :disabled="disabled" @click="toggle" @keydown="onKey">',
+      '    <slot name="prefix"></slot>',
       '    <span v-if="!isMultiple" class="eva-select-value" :class="{ \'is-placeholder\': isPlaceholder }">{{ currentLabel }}</span>',
       '    <span v-else-if="!selectedItems.length" class="eva-select-value is-placeholder">{{ ph }}</span>',
       '    <span v-else class="eva-select-tags">',
@@ -301,7 +308,7 @@
       '  </button>',
       '<teleport :to="floatingTarget"><div ref="floating" class="eva-floating-panel" :style="floatingStyle">',
       '<transition v-bind="motion || { css: false }">',
-      '  <div v-show="open" ref="panel" class="eva-select-panel">',
+      '  <div v-show="open" ref="panel" class="eva-select-panel" :class="panelClass">',
       '    <div v-if="showSearch" class="eva-select-search">',
       '      <i class="ri-search-line"></i>',
       '      <input ref="search" type="text" class="eva-select-search-input" v-model="query"',
@@ -315,7 +322,10 @@
       '            :aria-selected="isSelected(it) ? \'true\' : \'false\'"',
       '            :aria-disabled="it.disabled ? \'true\' : \'false\'"',
       '            @mouseenter="active = it.i" @click="pick(it)">',
-      '          <i class="eva-select-check ri-check-line"></i><span>{{ it.label }}</span>',
+      '          <i v-if="it.icon" class="eva-select-option-icon" :class="it.icon" aria-hidden="true"></i>',
+      '          <i v-else class="eva-select-check ri-check-line" aria-hidden="true"></i>',
+      '          <span>{{ it.label }}</span>',
+      '          <i v-if="it.icon && isSelected(it)" class="eva-select-check eva-select-option-check ri-check-line" aria-hidden="true"></i>',
       '        </li>',
       '      </template>',
       '      <li v-if="!flatItems.length" class="eva-select-empty" role="presentation">{{ emptyMsg }}</li>',

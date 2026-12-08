@@ -1,10 +1,12 @@
 (function () {
+  var browsing = new URLSearchParams(window.location.search).get('eva_builder_mode') === 'preview';
   document.body.classList.add('eva-builder-preview');
+  document.body.classList.toggle('eva-builder-editing', !browsing);
 
   var menuState = { active: false, location: '', dragging: false, target: '' };
   var selectedStructure = '';
   var widgetState = { active: false, area: '', dragging: false, target: '' };
-  var slotState = { dragging: false, target: '', index: -1, uid: '', labels: {} };
+  var slotState = { active: '', dragging: false, target: '', index: -1, uid: '', labels: {} };
   var insertMarker = null;
 
   // 指示线放到页面顶层，不占据插槽布局，避免鼠标命中位置因占位高度反复跳动。
@@ -55,6 +57,7 @@
   var modulePointer = null;
   var moduleScrollFrame = 0;
   var suppressModuleClickUntil = 0;
+  var previewLinkSelector = 'a[href], area[href], a[xlink\\:href]';
 
   function postModulePointer(phase, pointer) {
     window.parent.postMessage({ type: 'eva-builder-module-drag', phase: phase, uid: pointer.uid, x: pointer.x, y: pointer.y }, window.location.origin);
@@ -86,6 +89,7 @@
   }
 
   document.addEventListener('pointerdown', function (event) {
+    if (browsing) { return; }
     var handle = event.target.closest('[data-eva-builder-drag-handle]');
     var module = handle && handle.closest('[data-eva-builder-module]');
     if (!module || event.button !== 0 || !event.isPrimary) { return; }
@@ -128,15 +132,17 @@
   window.addEventListener('blur', cancelModulePointer);
   window.addEventListener('pagehide', cancelModulePointer);
   document.addEventListener('dragstart', function (event) {
-    if (event.target.closest('[data-eva-builder-module]')) { event.preventDefault(); }
+    if (!browsing && event.target.closest('[data-eva-builder-module]')) { event.preventDefault(); }
   }, true);
 
   // 空区域始终显示名称；当前命中区域与真正投放使用同一套坐标判定。
   function updateSlots() {
+    var showSlotSelection = !slotState.dragging && !selectedStructure && !document.querySelector('.eva-builder-preview-module.is-selected');
     document.body.classList.toggle('eva-builder-module-dragging', slotState.dragging);
     document.querySelectorAll('[data-eva-builder-slot]').forEach(function (node) {
       var id = node.getAttribute('data-eva-builder-slot');
       node.setAttribute('data-eva-builder-slot-title', slotState.labels[id] || id);
+      node.classList.toggle('eva-builder-slot-selected', showSlotSelection && id === slotState.active);
       node.classList.toggle('eva-builder-slot-drop-target', slotState.dragging && id === slotState.target);
     });
     document.querySelectorAll('[data-eva-builder-module]').forEach(function (node) {
@@ -225,17 +231,44 @@
     return el;
   }
 
+  function findStructure(id) {
+    return Array.from(document.querySelectorAll('[data-eva-builder-structure]')).find(function (node) {
+      return node.getAttribute('data-eva-builder-structure') === id;
+    });
+  }
+
+  function locatePreviewTarget(target) {
+    if (!target) { return; }
+    var anchor = target;
+    // 预览模式中的空 Slot 没有可滚动的盒子，使用同一位置之后的内容作锚点。
+    while (anchor && !anchor.getClientRects().length) {
+      anchor = anchor.nextElementSibling;
+    }
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (anchor || target.parentElement).scrollIntoView({
+      block: anchor ? 'start' : 'end',
+      inline: 'nearest',
+      behavior: reduceMotion ? 'instant' : 'smooth'
+    });
+  }
+
   function setSelected(uid) {
     document.querySelectorAll('.eva-builder-preview-module.is-selected').forEach(function (el) {
       el.classList.remove('is-selected');
     });
-    if (!uid) { return; }
-    var active = document.querySelector('[data-eva-builder-module="' + uid + '"]');
+    var active = uid ? document.querySelector('[data-eva-builder-module="' + uid + '"]') : null;
     if (active) { active.classList.add('is-selected'); }
+    updateSlots();
   }
 
   window.addEventListener('message', function (event) {
     if (event.origin !== window.location.origin || event.source !== window.parent || !event.data) { return; }
+    if (event.data.type === 'eva-builder-preview-locate') {
+      var target = event.data.kind === 'slot' ? ensureSlot(event.data.id) : findStructure(event.data.id);
+      locatePreviewTarget(target);
+      return;
+    }
+    if (browsing && event.data.type !== 'eva-builder-preview-html') { return; }
     if (event.data.type === 'eva-builder-module-move') {
       var destination = ensureSlot(event.data.slot);
       var module = Array.from(document.querySelectorAll('[data-eva-builder-module]')).find(function (node) { return node.getAttribute('data-eva-builder-module') === event.data.uid; });
@@ -290,22 +323,34 @@
     });
     var structures = event.data.structures || {};
     Object.keys(structures).forEach(function (id) {
-      var target = Array.from(document.querySelectorAll('[data-eva-builder-structure]')).find(function (node) { return node.getAttribute('data-eva-builder-structure') === id; });
+      var target = findStructure(id);
       if (target && typeof structures[id] === 'string' && structures[id] && target.outerHTML !== structures[id]) {
         target.outerHTML = structures[id];
       }
     });
-    selectedStructure = event.data.selectedStructure || '';
-    setSelected(event.data.selectedUid || '');
-    updateStructures();
-    updateMenuLocations();
-    updateWidgetAreas();
-    updateSlots();
+    if (!browsing) {
+      slotState.active = event.data.activeSlot || '';
+      selectedStructure = event.data.selectedStructure || '';
+      setSelected(event.data.selectedUid || '');
+      updateStructures();
+      updateMenuLocations();
+      updateWidgetAreas();
+    }
   });
 
-  document.addEventListener('click', function (event) {
-    if (Date.now() < suppressModuleClickUntil) { event.preventDefault(); event.stopImmediatePropagation(); return; }
-    var widgetArea = event.target.closest('[data-eva-widget-area]');
+  function cancelPreviewNavigation(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+
+  // 在预览窗口先拦截跳转，链接所在的组件仍可选中。
+  function handlePreviewClick(event) {
+    if (Date.now() < suppressModuleClickUntil) { cancelPreviewNavigation(event); return; }
+    var target = event.target;
+    if (!target.closest) { return; }
+    var link = target.closest(previewLinkSelector);
+    if (link) { cancelPreviewNavigation(event); }
+    var widgetArea = target.closest('[data-eva-widget-area]');
     if (widgetArea && widgetState.active) {
       event.preventDefault();
       event.stopPropagation();
@@ -314,25 +359,24 @@
       window.parent.postMessage({ type: 'eva-builder-widget-area-select', area: widgetState.area }, window.location.origin);
       return;
     }
-    var structure = event.target.closest('[data-eva-builder-structure]');
+    var structure = target.closest('[data-eva-builder-structure]');
     if (structure) {
       event.preventDefault();
       event.stopPropagation();
       selectStructure(structure);
       return;
     }
-    var menu = event.target.closest('[data-eva-menu-location]');
+    var menu = target.closest('[data-eva-menu-location]');
     if (menu && menuState.active) {
       event.preventDefault();
       event.stopPropagation();
       selectMenuLocation(menu);
       return;
     }
-    var actionButton = event.target.closest('[data-eva-builder-action]');
-    var module = event.target.closest('[data-eva-builder-module]');
+    var actionButton = target.closest('[data-eva-builder-action]');
+    var module = target.closest('[data-eva-builder-module]');
     if (!module) { return; }
-    // 原生控件继续交给组件；链接仍由编辑器拦截，避免离开预览页。
-    if (!actionButton && !event.target.closest('[data-eva-builder-drag-handle]') && event.target.closest('button, input, select, textarea, [role="button"], [contenteditable="true"]')) { return; }
+    if (!link && !actionButton && !target.closest('[data-eva-builder-drag-handle]') && target.closest('button, input, select, textarea, [role="button"], [contenteditable="true"]')) { return; }
     event.preventDefault();
     event.stopPropagation();
     var uid = module.getAttribute('data-eva-builder-module') || '';
@@ -342,9 +386,13 @@
       uid: uid,
       action: actionButton ? actionButton.getAttribute('data-eva-builder-action') : 'select'
     }, window.location.origin);
-  }, true);
+  }
 
-  document.addEventListener('keydown', function (event) {
+  function handlePreviewAuxClick(event) {
+    if (event.target.closest && event.target.closest(previewLinkSelector)) { cancelPreviewNavigation(event); }
+  }
+
+  function handlePreviewKeyDown(event) {
     if (event.key === 'Escape' && modulePointer) {
       event.preventDefault();
       event.stopPropagation();
@@ -370,9 +418,15 @@
       event.preventDefault();
       selectMenuLocation(menu);
     }
-  });
+  }
 
-  updateSlots();
-  updateStructures();
-  window.parent && window.parent.postMessage({ type: 'eva-builder-preview-ready' }, window.location.origin);
+  if (!browsing) {
+    window.addEventListener('click', handlePreviewClick, true);
+    window.addEventListener('auxclick', handlePreviewAuxClick, true);
+    window.addEventListener('submit', cancelPreviewNavigation, true);
+    document.addEventListener('keydown', handlePreviewKeyDown);
+    updateSlots();
+    updateStructures();
+  }
+  window.parent && window.parent.postMessage({ type: 'eva-builder-preview-ready', mode: browsing ? 'preview' : 'edit' }, window.location.origin);
 }());

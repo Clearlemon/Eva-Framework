@@ -34,7 +34,12 @@ body.admin-bar {
   min-width: 0;
 }
 
-body.eva-builder-preview [data-eva-builder-slot]:empty {
+[data-eva-builder-slot],
+[data-eva-builder-structure] {
+  scroll-margin-block: 64px 12px;
+}
+
+body.eva-builder-editing [data-eva-builder-slot]:empty {
   display: flex !important;
   box-sizing: border-box;
   min-height: 80px;
@@ -47,12 +52,23 @@ body.eva-builder-preview [data-eva-builder-slot]:empty {
   background-color: rgba(240, 250, 245, .92);
 }
 
-body.eva-builder-preview [data-eva-builder-slot]:empty::before {
+body.eva-builder-editing [data-eva-builder-slot]:empty::before {
   content: attr(data-eva-builder-slot-title) ' · 拖入组件';
   color: #28745f;
   font: 600 13px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   text-align: center;
   pointer-events: none;
+}
+
+body.eva-builder-editing [data-eva-builder-slot].eva-builder-slot-selected {
+  outline: 1px solid #328f77;
+  outline-offset: -1px;
+}
+
+body.eva-builder-editing [data-eva-builder-slot].eva-builder-slot-selected:where(:not(:empty)),
+body.eva-builder-preview.eva-builder-module-dragging [data-eva-builder-slot].eva-builder-slot-drop-target {
+  outline-offset: 5px;
+  border-radius: 6px;
 }
 
 .eva-builder-widget-area { min-width: 0; display: flex; flex-direction: column; gap: 13px; }
@@ -72,9 +88,7 @@ body.eva-builder-preview.eva-builder-module-dragging [data-eva-builder-slot] {
 
 body.eva-builder-preview.eva-builder-module-dragging [data-eva-builder-slot].eva-builder-slot-drop-target {
   outline: 3px solid #1687ff;
-  outline-offset: -3px;
   background-color: rgba(224, 240, 255, .96);
-  box-shadow: inset 0 0 0 4px rgba(22, 135, 255, .12);
 }
 
 body.eva-builder-preview.eva-builder-module-dragging [data-eva-builder-slot].eva-builder-slot-drop-target:empty::before {
@@ -118,14 +132,17 @@ body.eva-builder-preview.eva-builder-module-dragging [data-eva-builder-slot].eva
 }
 .eva-builder-insert-marker.is-first > span { top: 8px; bottom: auto; }
 
-body.eva-builder-preview [data-eva-builder-structure] { cursor: pointer; }
-body.eva-builder-preview [data-eva-builder-structure]:hover { outline: 1px dashed #328f77; outline-offset: -2px; }
-body.eva-builder-preview .eva-builder-structure-selected { outline: 2px solid #1687ff; outline-offset: -2px; }
+body.eva-builder-editing [data-eva-builder-structure] { cursor: pointer; }
+body.eva-builder-editing [data-eva-builder-structure]:hover { outline: 1px dashed #328f77; outline-offset: -2px; }
+body.eva-builder-editing .eva-builder-structure-selected { outline: 2px solid #1687ff; outline-offset: -2px; }
 
-.eva-builder-preview-module:hover,
-.eva-builder-preview-module.is-selected {
+:where(.eva-builder-editing:not(.eva-builder-module-dragging)) .eva-builder-preview-module:is(:hover, .is-selected) {
   border-color: #ff4d7f;
   box-shadow: 0 0 0 1px rgba(255, 77, 127, .18);
+}
+
+body.eva-builder-preview:not(.eva-builder-editing) :is(.eva-builder-preview-tools, .eva-builder-preview-drag-handle, .eva-builder-preview-slot:empty) {
+  display: none;
 }
 
 .eva-builder-preview-tools {

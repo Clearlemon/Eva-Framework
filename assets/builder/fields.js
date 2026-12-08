@@ -14,6 +14,14 @@
       this.queuePreview(0);
     },
 
+    selectSlot: function (id) {
+      this.selectedUid = '';
+      this.selectedStructureId = '';
+      this.activeSlot = id;
+      this.postPreviewHtml({});
+      this.locatePreviewTarget('slot', id);
+    },
+
     // 固定结构来自字段配置，不是模块实例；只允许选中和修改设置。
     fixedStructures: function () {
       var page = this.currentPage();
@@ -25,12 +33,15 @@
       return this.fixedStructures().filter(function (node) { return node.id === this.selectedStructureId; }, this)[0] || null;
     },
 
-    selectStructure: function (id) {
+    selectStructure: function (id, locate) {
       if (!this.fixedStructures().some(function (node) { return node.id === id; })) { return; }
       this.selectedUid = '';
       this.selectedStructureId = id;
       this.rightTab = 'component';
       this.postPreviewHtml({});
+      if (locate) {
+        this.locatePreviewTarget('structure', id);
+      }
     },
 
     structureFields: function () {
@@ -62,13 +73,15 @@
       return this.items().filter(function (it) { return it.uid === uid; })[0] || null;
     },
 
-    // 功能：按 slot 汇总页面上的模块，供右侧组件设置顶部展示。
+    // 功能：按 slot 汇总当前页面上的模块，供右侧面板展示。
     slotGroups: function () {
       var value = this.usesSlots() ? this.builderValue() : { slots: { main: this.items() } };
+      var activeSlot = this.currentSlotId();
       return this.slots().map(function (slot) {
         return {
           id: slot.id,
           label: slot.label,
+          active: slot.id === activeSlot,
           items: Array.isArray(value.slots[slot.id]) ? value.slots[slot.id] : []
         };
       });

@@ -213,11 +213,24 @@
   color: var(--eva-text-mute);
 }
 
+.eva-select-option-icon,
 .eva-select-check {
   flex: none;
   width: 16px;
   font-size: 15px;
+}
+
+.eva-select-option-icon {
+  line-height: 1;
+  text-align: center;
+}
+
+.eva-select-check {
   visibility: hidden;
+}
+
+.eva-select-option-check {
+  margin-inline-start: auto;
 }
 
 .eva-select-option.is-selected .eva-select-check {

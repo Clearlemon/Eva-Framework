@@ -1,0 +1,798 @@
+.eva-management-pages .eva-tabbed-field {
+  padding: 0;
+  border: 1px solid var(--eva-border);
+  border-radius: var(--eva-radius);
+  background: var(--eva-surface);
+}
+
+.eva-management-pages .eva-tabset-nav {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  padding: 8px 12px 0;
+  overflow: visible;
+  border-block-end: 1px solid var(--eva-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.eva-management-pages .eva-tabset-tab {
+  justify-content: center;
+  min-width: 66px;
+  margin-block-end: -1px;
+  border: 1px solid var(--eva-border);
+  border-radius: var(--eva-radius) var(--eva-radius) 0 0;
+  background: var(--eva-soft);
+}
+
+.eva-management-pages .eva-tabset-tab.is-active {
+  border-block-end-color: var(--eva-surface);
+  background: var(--eva-surface);
+  color: var(--eva-text);
+  box-shadow: none;
+}
+
+.eva-management-pages .eva-tabset-tab:focus-visible {
+  outline: 1px solid var(--eva-primary);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.eva-management-pages .eva-tabset-panel {
+  padding-block-start: 0;
+}
+
+.eva-management-pages .eva-tabset-panel:has(.eva-switcher-field) > .eva-advanced-grid {
+  gap: 0;
+}
+
+.eva-management-pages .eva-tabset-panel:has(.eva-switcher-field) .eva-advanced-child {
+  padding: 10px 12px;
+}
+
+.eva-management-pages .eva-tabset-panel:has(.eva-switcher-field) .eva-advanced-child + .eva-advanced-child {
+  border-block-start: 1px solid var(--eva-border);
+}
+
+.eva-management-list {
+  --eva-list-accent: var(--eva-primary);
+  --eva-list-accent-text: color-mix(in srgb, var(--eva-primary) 56%, var(--eva-text));
+  --eva-list-fill: color-mix(in srgb, var(--eva-primary) 62%, #172822);
+  --eva-list-mint: color-mix(in srgb, var(--eva-list-accent) 12%, var(--eva-surface));
+  --eva-list-muted: color-mix(in srgb, var(--eva-text-sub) 65%, var(--eva-text));
+  --eva-list-border: var(--eva-border);
+  --eva-list-control-border: color-mix(in srgb, var(--eva-border) 82%, var(--eva-text));
+  --eva-list-control-height: 26px;
+  --eva-list-focus: color-mix(in srgb, var(--eva-list-accent-text) 72%, var(--eva-list-border));
+  container: eva-management-list / inline-size;
+  border: 1px solid var(--eva-list-border);
+  border-radius: var(--eva-radius);
+  background: var(--eva-surface);
+  color: var(--eva-text);
+  font-size: 13px;
+}
+
+.eva-management-pages .eva-management-list {
+  border: 0;
+  border-radius: 0;
+}
+
+.eva-management-list :is(button, input, select) {
+  font: inherit;
+}
+
+.eva-management-list button {
+  cursor: pointer;
+}
+
+.eva-management-list :is(button, select):disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.eva-management-list :is(a, button, select, input[type=checkbox]):focus-visible {
+  outline: 2px solid var(--eva-list-accent);
+  outline-offset: 1px;
+}
+
+.eva-management-list-toolbar,
+.eva-management-list-filter-groups,
+.eva-management-list-tools,
+.eva-management-list-filters,
+.eva-management-list-batch,
+.eva-management-list-search-tools,
+.eva-management-list-pagebar,
+.eva-management-list-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.eva-management-list-toolbar {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 6px 20px 6px 12px;
+}
+
+.eva-management-list-filter-groups {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  max-width: 100%;
+  gap: 4px;
+}
+
+.eva-management-list-tools {
+  justify-content: flex-end;
+  max-width: 100%;
+  margin-inline-start: auto;
+  gap: 4px 10px;
+}
+
+.eva-management-list-filters {
+  gap: 0;
+}
+
+.eva-management-list-filters button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: var(--eva-list-control-height);
+  padding: 2px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--eva-list-accent-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.eva-management-list-filters button + button::before {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 11px;
+  transform: translateY(-50%);
+  background: var(--eva-list-control-border);
+  content: "";
+  pointer-events: none;
+}
+
+.eva-management-list-filters button[aria-pressed=true] {
+  color: var(--eva-text);
+  font-weight: 600;
+}
+
+.eva-management-list-filters button[aria-pressed=false]:not(:disabled):hover {
+  color: var(--eva-text);
+}
+
+.eva-management-list-filters sup {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 14px;
+  min-block-size: 13px;
+  padding-inline: 3px;
+  border-radius: 4px;
+  background: var(--eva-soft);
+  color: var(--eva-list-muted);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transform: translateY(-5px);
+}
+
+.eva-management-list-filters button[aria-pressed=true] sup {
+  background: var(--eva-list-mint);
+  color: var(--eva-list-accent-text);
+}
+
+.eva-management-list-search-tools {
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+.eva-management-list-search-tools:has(.eva-management-list-search) {
+  width: 258px;
+}
+
+.eva-management-list-search,
+.eva-management-list-batch-select .eva-select-trigger {
+  min-height: var(--eva-list-control-height);
+  padding-inline: 8px;
+  border: 1px solid var(--eva-list-border);
+  border-radius: 4px;
+  background: var(--eva-soft);
+}
+
+.eva-management-list-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--eva-list-muted);
+}
+
+.eva-management-list-search:focus-within,
+.eva-management-list .eva-management-list-batch-select .eva-select-trigger:is(:focus, [aria-expanded=true]) {
+  outline: 1px solid var(--eva-list-focus);
+  outline-offset: -1px;
+  border-color: var(--eva-list-border);
+  background: var(--eva-soft);
+  box-shadow: none;
+}
+
+#eva-app .eva-management-list-search input[type=search] {
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--eva-text);
+  box-shadow: none;
+}
+
+.eva-management-list-search input::placeholder {
+  color: var(--eva-list-muted);
+}
+
+@media (forced-colors: active) {
+  .eva-management-list {
+    --eva-list-focus: Highlight;
+  }
+}
+
+.eva-management-list-checked {
+  color: var(--eva-list-accent-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.eva-management-list-refresh,
+.eva-management-list-pagination button {
+  min-height: var(--eva-list-control-height);
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--eva-text);
+}
+
+.eva-management-list-placeholder button,
+.eva-management-list-actions button {
+  min-height: 30px;
+  padding: 3px 9px;
+  border: 1px solid var(--eva-list-control-border);
+  border-radius: 6px;
+  background: var(--eva-surface);
+  color: var(--eva-text);
+}
+
+.eva-management-list .eva-management-list-batch-select {
+  width: 108px;
+}
+
+.eva-management-list .eva-management-list-batch-select.is-wide {
+  width: 132px;
+}
+
+.eva-management-list-batch-select .eva-select-trigger {
+  gap: 5px;
+  padding-block: 2px;
+}
+
+.eva-management-list-batch-select .eva-select-trigger:disabled {
+  opacity: 1;
+}
+
+.eva-management-list-batch-options .eva-select-option {
+  gap: 4px;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+
+.eva-management-list-batch-options .eva-select-check {
+  width: 14px;
+  font-size: 14px;
+}
+
+.eva-management-list-refresh {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  padding: 0;
+  color: var(--eva-list-muted);
+  font-size: 15px;
+}
+
+.eva-management-list-apply.eva-btn {
+  --eva-primary: var(--eva-list-fill);
+  --eva-primary-600: color-mix(in srgb, var(--eva-list-fill) 90%, black);
+  min-height: var(--eva-list-control-height);
+  padding: 2px 9px;
+  border-radius: 4px;
+}
+
+.eva-management-list button.eva-management-list-apply:focus-visible {
+  outline: 1px solid var(--eva-list-focus);
+  box-shadow: none;
+}
+
+.eva-management-list-actions .eva-management-list-primary {
+  border-color: var(--eva-list-fill);
+  background: var(--eva-list-fill);
+  color: var(--eva-on-primary);
+  font-weight: 600;
+}
+
+.eva-management-list-notice {
+  margin: 0;
+  padding: 5px 12px;
+  background: var(--eva-list-mint);
+  color: var(--eva-list-accent-text);
+}
+
+.eva-management-list-notice.is-error,
+.eva-management-list-detail-error {
+  background: var(--eva-danger-surface);
+  color: var(--eva-danger);
+}
+
+.eva-management-list-table {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.eva-management-list-col-check { width: 40px; }
+.eva-management-list-col-action { width: 78px; }
+
+.eva-management-list-table th,
+.eva-management-list-table td {
+  padding-inline: 8px;
+  text-align: start;
+}
+
+.eva-management-list-table th {
+  height: 31px;
+  padding-block: 2px;
+  border-block: 1px solid var(--eva-list-border);
+  background: color-mix(in srgb, var(--eva-soft) 70%, var(--eva-surface));
+  color: var(--eva-list-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.eva-management-list-table td {
+  padding-block: 6px;
+  border-block-end: 1px solid var(--eva-list-border);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.eva-management-list-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.eva-management-list-table tbody tr:not(.eva-management-list-placeholder):hover {
+  background: color-mix(in srgb, var(--eva-soft) 55%, var(--eva-surface));
+}
+
+.eva-management-list-table tbody tr.is-checked {
+  background: var(--eva-list-mint);
+}
+
+.eva-management-list-table tr.is-checked .eva-management-list-check-cell {
+  box-shadow: inset 2px 0 var(--eva-list-accent);
+}
+
+.eva-management-list-table .eva-management-list-check-cell {
+  padding-inline-start: 12px;
+}
+
+.eva-management-list-check {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  min-height: 22px;
+  vertical-align: middle;
+}
+
+.eva-management-list-check input[type=checkbox] {
+  appearance: auto;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  box-shadow: none;
+  accent-color: var(--eva-list-fill);
+}
+
+.eva-management-list-check input[type=checkbox]:checked::before {
+  content: none;
+}
+
+.eva-management-list-cell.is-title strong {
+  display: block;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.eva-management-list-cell.is-title small {
+  display: block;
+  margin-block-start: 1px;
+  color: var(--eva-list-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.eva-management-list-cell.is-summary {
+  color: var(--eva-list-muted);
+}
+
+.eva-management-list-cell.is-summary span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.eva-management-list-cell.is-time {
+  color: var(--eva-list-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.eva-management-list-sort,
+.eva-management-list-open,
+.eva-management-list-drawer-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--eva-list-accent-text);
+  white-space: nowrap;
+}
+
+.eva-management-list-sort {
+  min-height: 24px;
+  padding: 0;
+  color: inherit;
+}
+
+.eva-management-list-sort i {
+  color: var(--eva-list-accent-text);
+}
+
+.eva-management-list-open {
+  min-height: 24px;
+  padding: 2px 6px;
+}
+
+.eva-management-list :is(.eva-management-list-open, .eva-management-list-drawer-head button):hover {
+  background: var(--eva-list-mint);
+}
+
+.eva-management-list-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--eva-soft);
+  color: var(--eva-list-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.eva-management-list-status::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.eva-management-list-status.is-warning {
+  background: color-mix(in srgb, var(--eva-warning) 15%, var(--eva-surface));
+  color: color-mix(in srgb, var(--eva-warning) 58%, var(--eva-text));
+}
+
+.eva-management-list-status.is-success {
+  background: var(--eva-list-mint);
+  color: var(--eva-list-accent-text);
+}
+
+.eva-management-list-table .eva-management-list-status {
+  padding: 0;
+  background: transparent;
+}
+
+.eva-management-list-table .eva-management-list-end {
+  padding-inline-end: 12px;
+  text-align: end;
+}
+
+.eva-management-list-table .eva-management-list-placeholder td {
+  padding: 16px 12px;
+  color: var(--eva-list-muted);
+  text-align: center;
+}
+
+.eva-management-list-placeholder p {
+  margin: 0;
+}
+
+.eva-management-list-placeholder button {
+  margin-block-start: 8px;
+}
+
+.eva-management-list-pagebar {
+  justify-content: space-between;
+  min-height: 35px;
+  padding: 4px 12px;
+  border-block-start: 1px solid var(--eva-list-border);
+  color: var(--eva-list-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.eva-management-list-pagination {
+  gap: 4px;
+}
+
+.eva-management-list-pagination button {
+  min-width: 26px;
+  padding-inline: 5px;
+}
+
+.eva-management-list-refresh:not(:disabled):hover,
+.eva-management-list-pagination button:not(:disabled, [aria-current=page]):hover {
+  background: var(--eva-soft);
+  color: var(--eva-list-accent-text);
+}
+
+.eva-management-list-pagination button[aria-current=page] {
+  border-color: var(--eva-list-mint);
+  background: var(--eva-list-mint);
+  color: var(--eva-list-accent-text);
+  font-weight: 600;
+}
+
+.eva-management-list-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(384px, 100%);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-inline-start: 1px solid var(--eva-list-border);
+  background: var(--eva-surface);
+  color: var(--eva-text);
+  box-shadow: -6px 0 24px rgb(11 18 23 / 16%);
+}
+
+.eva-management-list-drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.eva-management-list-drawer::backdrop {
+  background: rgb(11 18 23 / 28%);
+}
+
+.eva-management-list-drawer-head,
+.eva-management-list-detail-heading,
+.eva-management-list-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eva-management-list-drawer-head {
+  padding: 10px 16px;
+  border-block-end: 1px solid var(--eva-list-border);
+}
+
+.eva-management-list-drawer-head h2,
+.eva-management-list-detail h3 {
+  margin: 0;
+  color: var(--eva-text);
+  line-height: 1.5;
+}
+
+.eva-management-list-drawer-head h2 {
+  font-size: 16px;
+}
+
+.eva-management-list-drawer-head button {
+  justify-content: center;
+  width: 29px;
+  min-height: 29px;
+  padding: 3px 6px;
+  font-size: 17px;
+}
+
+.eva-management-list-detail {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.eva-management-list-detail-heading {
+  align-items: flex-start;
+}
+
+.eva-management-list-detail-heading strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.eva-management-list-detail h3 {
+  font-size: 13px;
+}
+
+.eva-management-list-detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-block-start: 6px;
+  color: var(--eva-list-accent-text);
+}
+
+.eva-management-list-muted,
+.eva-management-list-meta dt {
+  color: var(--eva-list-muted);
+}
+
+.eva-management-list-meta {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+  padding-block: 10px;
+  border-block: 1px solid var(--eva-list-border);
+}
+
+.eva-management-list-meta > div {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.eva-management-list-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.eva-management-list-meta a {
+  color: var(--eva-list-accent-text);
+}
+
+.eva-management-list-detail-error,
+.eva-management-list-message {
+  margin: 6px 0 0;
+  padding: 10px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.eva-management-list-message {
+  background: var(--eva-soft);
+  white-space: pre-wrap;
+}
+
+.eva-management-list-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-block-start: 1px solid var(--eva-list-border);
+}
+
+@container eva-management-list (max-width: 665px) {
+  .eva-management-list-toolbar {
+    padding-inline: 10px 16px;
+  }
+
+  .eva-management-list-tools {
+    width: 100%;
+  }
+
+  .eva-management-list-search-tools:has(.eva-management-list-search) {
+    flex: 1 1 180px;
+  }
+
+  .eva-management-list-table,
+  .eva-management-list-table thead,
+  .eva-management-list-table tbody {
+    display: block;
+  }
+
+  .eva-management-list-table thead tr {
+    display: flex;
+    gap: 6px;
+    border-block: 1px solid var(--eva-list-border);
+    background: var(--eva-soft);
+  }
+
+  .eva-management-list-table colgroup,
+  .eva-management-list-table thead th {
+    display: none;
+  }
+
+  .eva-management-list-table thead :is(.eva-management-list-check-cell, .is-sortable) {
+    display: grid;
+    align-items: center;
+    border: 0;
+  }
+
+  .eva-management-list-table tbody tr {
+    display: grid;
+    grid-template-columns: 19px minmax(0, 1fr);
+    gap: 4px 7px;
+    padding: 7px 10px;
+    border-block-end: 1px solid var(--eva-list-border);
+  }
+
+  .eva-management-list-table tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .eva-management-list-table tbody td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .eva-management-list-table tbody tr.is-checked {
+    box-shadow: inset 2px 0 var(--eva-list-accent);
+  }
+
+  .eva-management-list-table tbody .eva-management-list-check-cell {
+    grid-area: 1 / 1;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .eva-management-list-table .eva-management-list-cell {
+    grid-column: 2;
+  }
+
+  .eva-management-list-table .eva-management-list-cell:is(.is-text, .is-time)::before {
+    margin-inline-end: 6px;
+    color: var(--eva-list-muted);
+    content: attr(data-label);
+  }
+
+  .eva-management-list-table tbody .eva-management-list-end {
+    grid-column: 2;
+    padding: 0;
+  }
+
+  .eva-management-list-table tbody .eva-management-list-placeholder {
+    display: block;
+    padding: 0;
+  }
+}

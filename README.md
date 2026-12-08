@@ -57,6 +57,31 @@ Media、Gallery 和 Upload 共用紧凑上传队列，最多同时传输 3 个�
 
 `url` 入口在新标签页打开；`section` 在当前 Eva 容器中打开已注册分区。`capability` 可设置单项权限，默认继承容器权限；`management_menu` 也可传入 callable，在输出页面时读取当前启用扩展等信息。没有可用管理菜单时隐藏按钮。
 
+## 公共管理列表
+
+在管理分区中注册 `management_list` 字段。需要「设置 / 列表」时，把设置字段和列表字段放入一个 `tabbed` 字段的两个标签，给该字段设置 `class => 'eva-management-pages'`。
+
+```php
+['id' => 'records', 'type' => 'management_list', 'provider' => 'my_records', 'width' => 'full', 'save' => false]
+```
+
+主题或插件在 Eva 启动前注册同名数据提供方。工厂接收字段配置和当前 Eva 表单模型，可用后者读取设置值。
+
+```js
+window.EvaManagementLists = window.EvaManagementLists || {};
+window.EvaManagementLists.my_records = () => ({
+  tableLabel: '站点列表',
+  columns: [{ key: 'domain', label: '域名' }],
+  load: () => ({ items: [{ id: 1, domain: 'site.example' }] })
+});
+```
+
+- `filters` 是筛选组列表，每组包含 `key`、`label` 和 `options: [{ value, label }]`。`load(query, signal)` 接收 `filters`、`search`、`sort`、`order`、`page` 和 `pageSize`。返回 `items`，服务端分页时同时返回 `page`、`pages`、`total`，角标数量放在 `counts[筛选组键][选项值]`。
+- `columns` 可用数组或接收当前筛选值的函数。每列声明 `key`、`label`，也可设置 `width`、`sortable` 或 `value(item, filters)`。`title` 类型接收 `{ text, note }`，`status` 接收 `{ text, tone }`，`time` 接收 `{ text, dateTime }`。设置 `search` 文案即可显示搜索框。
+- `batchActions(items)` 提供 `{ value, label, disabled }` 选项，`applyBatch(action, items, signal)` 执行业务操作。`details(item)` 提供详情标题、字段和动作，`applyDetail(action, item, signal)` 处理动作。操作可返回 `{ message, error }`。数据访问及权限校验由业务接口负责。
+
+Eva 演示容器的「管理菜单 → 默认示例」使用同一列表字段，包含授权状态、主题筛选和可配置的批量动作。
+
 ## 菜单分组样式
 
 在原设置文件的父分区配置中使用 `menu_style`：`default`（默认）沿用原菜单；`heading` 将父分区显示为小号灰色标题，下方排列子菜单，不带父菜单图标和树状连接线。标题右侧箭头提示展开状态，点击或使用 Enter / 空格可折叠、展开。各分组可以混用，未填写时保持原样式。

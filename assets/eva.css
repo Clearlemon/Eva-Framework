@@ -169,10 +169,31 @@
 
 /* Logo-side workspace switch changes navigation without replacing the open form. */
 #eva-app .eva-sb-logo .eva-logo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#eva-app .eva-sb-mode-switch { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; margin-left: auto; padding: 0; border: 1px solid var(--eva-border); border-radius: var(--eva-radius); background: var(--eva-soft); color: var(--eva-text); font: inherit; font-size: 14px; cursor: pointer; transition: color var(--eva-ease), background var(--eva-ease), border-color var(--eva-ease); }
+#eva-app .eva-sb-mode-switch { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; margin-left: auto; padding: 0; border: 1px solid var(--eva-border); border-radius: var(--eva-radius); background: var(--eva-soft); color: var(--eva-text); font: inherit; font-size: 14px; cursor: pointer; transition: color var(--eva-ease), background var(--eva-ease), border-color var(--eva-ease); }
 #eva-app .eva-sb-mode-switch:hover { border-color: var(--eva-primary); }
 #eva-app .eva-sb-mode-switch.is-management { background: color-mix(in srgb, var(--eva-primary) 12%, var(--eva-surface)); color: color-mix(in srgb, var(--eva-primary) 45%, var(--eva-text)); border-color: color-mix(in srgb, var(--eva-primary) 40%, var(--eva-border)); }
 #eva-app .eva-sb-mode-switch:focus-visible { outline: 2px solid var(--eva-primary); outline-offset: 2px; }
+
+#eva-app .eva-sb-mode-switch .eva-sb-mode-icon {
+  grid-area: 1 / 1;
+  line-height: 1;
+  transition: opacity 150ms ease, transform 220ms ease;
+}
+
+#eva-app .eva-sb-mode-icon--management {
+  opacity: 0;
+  transform: rotate(-25deg) scale(.8);
+}
+
+#eva-app .eva-sb-mode-switch.is-management .eva-sb-mode-icon--settings {
+  opacity: 0;
+  transform: rotate(25deg) scale(.8);
+}
+
+#eva-app .eva-sb-mode-switch.is-management .eva-sb-mode-icon--management {
+  opacity: 1;
+  transform: none;
+}
 #eva-app .eva-sb-workspace-caption { padding: 8px 10px 4px; color: color-mix(in srgb, var(--eva-text) 68%, var(--eva-surface)); font-size: 12px; }
 #eva-app .eva-sb-management-entry { width: 100%; border: 0; background: transparent; font-family: inherit; text-align: left; text-decoration: none; }
 #eva-app .eva-sb-management-entry:is(:hover,.is-active) { background: var(--eva-soft); color: var(--eva-text); }
@@ -196,6 +217,34 @@
   overflow-y: auto;
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.eva-sb-menu-panel {
+  --eva-sb-menu-offset: -8px;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+}
+
+.eva-sb-menu-panel--management {
+  --eva-sb-menu-offset: 8px;
+}
+
+#eva-app .eva-sb-workspace-enter-active {
+  transition: opacity 190ms ease-out, transform 190ms cubic-bezier(.22, .61, .36, 1);
+}
+
+#eva-app .eva-sb-workspace-leave-active {
+  pointer-events: none;
+  transition: opacity 100ms ease-in, transform 100ms ease-in;
+}
+
+#eva-app .eva-sb-workspace-enter-from,
+#eva-app .eva-sb-workspace-leave-to {
+  opacity: 0;
+  transform: translateX(var(--eva-sb-menu-offset));
 }
 
 /* 左侧菜单保留滚轮、触控板和触摸滚动，但隐藏可见滚动条。 */
@@ -1553,10 +1602,17 @@ body.folded .eva-savebar {
 
 /* 二级子菜单 */
 .eva-sb-sub {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 1fr;
   gap: 2px;
   margin: 2px 0 4px;
+}
+
+.eva-sb-sub-items {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-height: 0;
 }
 
 .eva-sb-subitem {
@@ -1621,6 +1677,34 @@ body.folded .eva-savebar {
   #eva-app .eva-sb-caption { flex-shrink: 0; white-space: nowrap; }
   #eva-app .eva-sb-group--heading > .eva-sb-sub { position: static; display: flex; flex-direction: row; align-items: center; gap: 4px; width: auto; max-width: none; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
   #eva-app .eva-sb-group--heading .eva-sb-subitem { flex-shrink: 0; white-space: nowrap; }
+}
+
+#eva-app .eva-sb-submenu-enter-active,
+#eva-app .eva-sb-submenu-leave-active {
+  transition: grid-template-rows 250ms cubic-bezier(.24, .68, .28, 1),
+              margin 250ms cubic-bezier(.24, .68, .28, 1),
+              opacity 160ms ease-out;
+}
+
+#eva-app .eva-sb-submenu-leave-active {
+  pointer-events: none;
+  transition-duration: 200ms, 200ms, 140ms;
+}
+
+#eva-app .eva-sb-submenu-enter-from,
+#eva-app .eva-sb-submenu-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+@media (min-width: 783px) {
+  #eva-app .eva-sb-sub:is(.eva-sb-submenu-enter-active, .eva-sb-submenu-leave-active) {
+    overflow: hidden;
+  }
+
+  #eva-app .eva-sb-sub:is(.eva-sb-submenu-enter-from, .eva-sb-submenu-leave-to) {
+    margin-block: 0;
+  }
 }
 
 /* 置顶固定菜单（如《EVA框架使用指南》）：与下方常规菜单做一道分隔 */
@@ -1941,7 +2025,7 @@ body.folded .eva-savebar {
 
 /* 标签 / 面包屑栏 */
 .eva-tabsbar {
-  height: 44px;
+  height: 38px;
   flex: none;
   display: flex;
   align-items: center;
@@ -1970,9 +2054,10 @@ body.folded .eva-savebar {
 
 .eva-tab {
   display: flex;
+  min-height: 26px;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
+  padding: 2px 11px;
   border-radius: var(--eva-radius);
   font-size: 12.5px;
   color: var(--eva-text-sub);
@@ -2232,6 +2317,7 @@ body.eva-fullscreen #wpbody-content {
 
   /* 展开的二级菜单：固定横条，贴底部控件条上方（参考 nav-submenu-mobile 规格） */
   .eva-sb-sub {
+    display: flex;
     position: fixed;
     left: 0;
     right: 0;
@@ -2250,6 +2336,17 @@ body.eva-fullscreen #wpbody-content {
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
+  }
+
+  .eva-sb-sub-items {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  #eva-app .eva-sb-submenu-enter-active,
+  #eva-app .eva-sb-submenu-leave-active {
+    transition: opacity 160ms ease;
   }
 
   .eva-sb-sub::-webkit-scrollbar {
@@ -5649,6 +5746,13 @@ body.eva-fullscreen #wpbody-content {
 }
 .eva-field-error i { flex: none; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) {
+  #eva-app .eva-sb-mode-switch,
+  #eva-app .eva-sb-mode-switch .eva-sb-mode-icon,
+  #eva-app .eva-sb-workspace-enter-active,
+  #eva-app .eva-sb-workspace-leave-active,
+  #eva-app .eva-sb-submenu-enter-active,
+  #eva-app .eva-sb-submenu-leave-active,
+  #eva-app .eva-sb-arrow { transition: none; }
   .eva-guide-docs { animation: none; }
   .eva-dependency-move,
   .eva-dependency-css-enter,

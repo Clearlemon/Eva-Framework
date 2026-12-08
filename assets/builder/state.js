@@ -46,8 +46,11 @@
         rightTab: 'page',
         device: 'desktop',
         fullScreen: false,
+        siteHomeUrl: cfg.builderHomeUrl || '',
+        wordpressAdminUrl: (window.EvaFW || {}).adminUrl || '',
         activeSlot: '',
         activePage: '',
+        slotItemDrag: null,
         pageMenuOpen: false,
         draggingModule: '',
         draggingUid: '',
@@ -55,6 +58,10 @@
         draggingSlot: '',
         draggingIndex: -1,
         previewTimer: null,
+        containerPreviewTimer: null,
+        previewFrameName: 'eva-builder-preview-' + runtime.genUid(),
+        previewFrameKey: 0,
+        canvasMode: 'edit',
         previewReady: false,
         previewSeq: 0,
         leftCollapsed: false,
@@ -219,6 +226,37 @@
         return group ? group.optionId : this.formContext && this.formContext.optionId || cfg.optionId || '';
       },
 
+      containerPreviewRequest: function () {
+        if (!this.field || this.field.container_preview !== true || !this.usesSlots() ||
+            !cfg.nonce || !this.historyOptionId || !this.field.id) {
+          return '';
+        }
+
+        var url;
+        try {
+          url = new URL(this.previewUrl(), window.location.origin);
+        } catch (e) {
+          return '';
+        }
+        if (url.origin !== window.location.origin || url.searchParams.get('eva_builder_preview') !== '1') {
+          return '';
+        }
+
+        var values = Object.create(null);
+        this.containerFields().forEach(function (field) {
+          if (field && field.id) {
+            values[field.id] = this.containerValue(field);
+          }
+        }, this);
+
+        return JSON.stringify({
+          url: url.href,
+          optionId: this.historyOptionId,
+          fieldId: this.field.id,
+          values: values
+        });
+      },
+
       menuLocationsSelectedCount: function () {
         return (this.menuEditor && this.menuEditor.locations || []).filter(function (location) {
           return location.checked;
@@ -344,7 +382,11 @@
       this.bindPointerEvents();
       this.bindPreviewEvents();
       this.observeModuleTabLayout();
-      this.queuePreview();
+      if (this.containerPreviewRequest) {
+        this.queueContainerPreview(0);
+      } else {
+        this.queuePreview();
+      }
     },
 
     beforeUnmount: function () {
@@ -356,6 +398,7 @@
       this.unregisterMenuSave();
       this.destroyModuleTabMotion();
       this.closeMenuActions(false);
+      this.finishSlotItemDrag();
       this._widgetsDisposed = true;
       this.unbindPointerEvents();
       this.cancelMenuRequests();
@@ -424,6 +467,7 @@
         deep: true,
 
         handler: function () {
+          this.finishSlotItemDrag();
           this.queuePreview();
         }
       },
@@ -435,8 +479,20 @@
         }
       },
 
+      containerPreviewRequest: function (request) {
+        if (request) {
+          this.queueContainerPreview();
+        }
+      },
+
+      rightTab: function () {
+        this.finishSlotItemDrag();
+      },
+
       activeSlot: function () {
-        this.queuePreview();
+        this.finishSlotItemDrag();
+        // 区域选择只更新画布标记，滚动过程中保留原来的组件 DOM。
+        this.postPreviewHtml({});
       },
 
       draggingModule: function (value) {

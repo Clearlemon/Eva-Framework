@@ -46,6 +46,10 @@
       var brand = cfg.brand || cfg.title || 'Eva';
       var adminUrl = boot.adminUrl || '';
       var managementMenu = Array.isArray(cfg.managementMenu) ? cfg.managementMenu : [];
+      var sections = cfg.sections || [];
+      var builderPageIds = new Set(sections.filter(function (section) {
+        return (section.fields || []).some(function (field) { return field.type === 'builder'; });
+      }).map(function (section) { return section.id; }));
 
       // 菜单优先使用后端注册值；没有注册时给出兜底菜单，方便框架单独调试。
       var menu = (cfg.menu && cfg.menu.length) ? cfg.menu : [
@@ -83,6 +87,8 @@
         return !!findMenuItem(id);
       }
       function workspaceTab(id, closable) {
+        // 构建器整页接管工作区，通过菜单打开和恢复，但无需占用顶部页签。
+        if (builderPageIds.has(id)) return null;
         if (id === 'eva-guide') {
           return { id: id, label: 'EVA框架使用指南', icon: 'ri-book-open-line', closable: closable !== false };
         }
@@ -92,17 +98,17 @@
 
       var first = menu.length ? menu[0] : null;
       // CSF 风格的父分区只是二级菜单的壳、没有自己的字段：默认页落到它的第一个子项，而不是一张空白页。
-      if (first && first.children && first.children.length && !(cfg.sections || []).some(function (s) { return s.id === first.id; })) {
+      if (first && first.children && first.children.length && !sections.some(function (s) { return s.id === first.id; })) {
         first = first.children[0];
       }
       var savedWorkspace = readWorkspaceState();
       var sidebarMode = Vue.ref(savedWorkspace.sidebarMode === 'management' && managementMenu.length ? 'management' : 'settings');
       function toggleSidebarMode() { sidebarMode.value = sidebarMode.value === 'settings' ? 'management' : 'settings'; }
       var initialPage = validWorkspacePage(savedWorkspace.active) ? savedWorkspace.active : (first ? first.id : '');
-      var initialTabs = [];
-      if (first) { initialTabs.push({ id: first.id, label: first.label, icon: first.icon, closable: false }); }
+      var pinnedTab = first ? workspaceTab(first.id, false) : null;
+      var initialTabs = pinnedTab ? [pinnedTab] : [];
       (Array.isArray(savedWorkspace.tabs) ? savedWorkspace.tabs : []).forEach(function (id) {
-        if (!validWorkspacePage(id) || initialTabs.some(function (tab) { return tab.id === id; })) return;
+        if (initialTabs.some(function (tab) { return tab.id === id; })) return;
         var tab = workspaceTab(id, true);
         if (tab) initialTabs.push(tab);
       });
@@ -152,7 +158,7 @@
         function () { return tabs.map(function (tab) { return tab.id; }); },
         function () { return Object.assign({}, openMenus); },
         function () { return Object.assign({}, openGuideGroups); }
-      ], persistWorkspaceState, { deep: true });
+      ], persistWorkspaceState, { deep: true, immediate: true });
 
       // 搜索命令面板（右上角按钮 / Ctrl+K 弹出）：检索一级与二级菜单，仅列可跳转的叶子页
       var searchOpen = Vue.ref(false);
@@ -313,7 +319,7 @@
       Vue.onMounted(function () { document.addEventListener('mousedown', onLangDocDown, true); });
       Vue.onBeforeUnmount(function () { document.removeEventListener('mousedown', onLangDocDown, true); });
 
-      // 在一二级菜单树中按 id 查找菜单项，用于打开页面、标题展示和页签生成。
+      // 设置菜单及管理菜单的内部入口共用分区标题、页签和工作区恢复。
       function findMenuItem(id) {
         for (var i = 0; i < menu.length; i++) {
           if (menu[i].id === id) return menu[i];
@@ -322,7 +328,7 @@
             if (ch[j].id === id) return ch[j];
           }
         }
-        return null;
+        return managementMenu.find(function (item) { return item.section && item.section === id; }) || null;
       }
 
       function hasChildren(m) {
@@ -341,13 +347,12 @@
       // 打开菜单对应内容页；首次打开时同步创建一个可关闭页签。
       function openMenu(id) {
         if (id === 'eva-guide') { openGuide(); return; }
-        suppressDependencyAnimationOnce();
         var m = findMenuItem(id);
         if (!m) return;
-        active.value = id;
-        activeTab.value = id;
+        selectTab(id, m);
         if (!tabs.find(function (t) { return t.id === id; })) {
-          tabs.push({ id: id, label: m.label, icon: m.icon, closable: true });
+          var tab = workspaceTab(id, true);
+          if (tab) tabs.push(tab);
         }
       }
 
@@ -373,21 +378,21 @@
         el.scrollLeft = next;
       }
 
-      function selectTab(id) {
+      function selectTab(id, item) {
         suppressDependencyAnimationOnce();
+        var m = item || findMenuItem(id);
+        sidebarMode.value = m && m.section === id ? 'management' : 'settings';
         activeTab.value = id;
         active.value = id;
       }
 
       function closeTab(id) {
-        suppressDependencyAnimationOnce();
         var i = tabs.findIndex(function (t) { return t.id === id; });
         if (i === -1 || !tabs[i].closable) return;
         tabs.splice(i, 1);
-        if (activeTab.value === id && tabs.length) {
-          var last = tabs[tabs.length - 1];
-          activeTab.value = last.id;
-          active.value = last.id;
+        if (activeTab.value === id) {
+          var fallback = tabs[tabs.length - 1] || first;
+          if (fallback) selectTab(fallback.id);
         }
       }
 
@@ -475,9 +480,7 @@
       var guideVisible = Vue.ref(cfg.guideVisible !== false);
 
       function openGuide() {
-        suppressDependencyAnimationOnce();
-        active.value = 'eva-guide';
-        activeTab.value = 'eva-guide';
+        selectTab('eva-guide');
         if (!tabs.find(function (t) { return t.id === 'eva-guide'; })) {
           tabs.push({ id: 'eva-guide', label: 'EVA框架使用指南', icon: 'ri-book-open-line', closable: true });
         }
@@ -519,7 +522,6 @@
       }
 
       // 设置表单（字段系统）：sections/values 来自后端，model 为可编辑副本
-      var sections = cfg.sections || [];
       var optionId = cfg.optionId || '';
       var model = Vue.reactive(Object.assign({}, cfg.values || {}));
       var dependencySources = cfg.dependencySources || {};
@@ -561,7 +563,6 @@
           activeGuideAnchor.value = hashAnchor;
         }
       }
-      if (active.value === 'eva-guide') { openGuide(); }
       var sectionHash = String(window.location.hash || '');
       if (sectionHash.indexOf('#eva-section-') === 0) {
         var linkedSection = sectionHash.slice('#eva-section-'.length);
@@ -596,7 +597,7 @@
         if (s && s.flush === true) { return true; }
         var fields = (s && Array.isArray(s.fields)) ? s.fields : [];
         if (!fields.length) { return false; }
-        if (fields.some(function (f) { return f.type === 'theme_backup' || f.type === 'builder'; })) { return true; }
+        if (builderPageIds.has(active.value) || fields.some(function (f) { return f.type === 'theme_backup'; })) { return true; }
         return fields.length === 1 && fields[0].type === 'html';
       });
 

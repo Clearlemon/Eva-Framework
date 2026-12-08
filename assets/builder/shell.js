@@ -33,11 +33,14 @@
       })) {
         next = 'current';
       }
+      if (next === this.previewRole) {
+        return;
+      }
       this.previewRole = next;
       try {
         window.localStorage.setItem('eva_fw_builder_preview_role', next);
       } catch (e) {}
-      this.queuePreview(0);
+      this.reloadPreviewFrame();
     },
 
     // 功能：顶栏品牌名。字段可用 brand 指定，让构建器显示宿主主题/插件的名字，
@@ -201,6 +204,7 @@
       document.addEventListener('pointercancel', this._menuDragCancelHandler);
       document.addEventListener('mousemove', this._resizeMoveHandler);
       document.addEventListener('mouseup', this._resizeEndHandler);
+      window.addEventListener('blur', this.finishSlotItemDrag);
     },
 
     /** 停止菜单交互并解绑指针操作。 */unbindPointerEvents: function () {
@@ -213,6 +217,7 @@
       document.removeEventListener('pointermove', this._menuDragMoveHandler);
       document.removeEventListener('pointerup', this._menuDragEndHandler);
       document.removeEventListener('pointercancel', this._menuDragCancelHandler);
+      window.removeEventListener('blur', this.finishSlotItemDrag);
     },
 
     /** 解绑面板调整的兼容鼠标事件。 */unbindMouseEvents: function () {
