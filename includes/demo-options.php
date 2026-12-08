@@ -148,14 +148,40 @@ $eva_demo_standalone = $eva_demo_standalone ?? ($eva_demo_option_id === 'eva_dem
     'fields' => [[
         'id' => 'management_list_demo_settings',
         'type' => 'tabbed',
-        'class' => 'eva-management-pages',
+        'class' => 'eva-management-pages eva-management-demo-settings',
         'width' => 'full',
         'default' => ['show_owner' => 1, 'allow_batch_pause' => 1],
         'default_tab' => 1,
         'tabs' => [
             ['title' => '设置', 'fields' => [
-                ['id' => 'show_owner', 'type' => 'switcher', 'label' => '显示登记人', 'size' => 'small', 'width' => 'full', 'default' => 1],
-                ['id' => 'allow_batch_pause', 'type' => 'switcher', 'label' => '批量暂停授权', 'size' => 'small', 'width' => 'full', 'default' => 1],
+                [
+                    'id' => 'search_placeholder',
+                    'type' => 'text',
+                    'title' => '搜索框提示',
+                    'default' => '搜索文档标题或小组',
+                    'maxlength' => 60,
+                    'width' => '1/2',
+                ],
+                [
+                    'id' => 'list_view',
+                    'type' => 'select',
+                    'title' => '列表视图',
+                    'options' => ['detailed' => '完整信息', 'compact' => '精简信息'],
+                    'default' => 'detailed',
+                    'searchable' => false,
+                    'width' => '1/2',
+                ],
+                [
+                    'id' => 'empty_message',
+                    'type' => 'textarea',
+                    'title' => '空列表提示',
+                    'default' => '暂无符合条件的文档。',
+                    'rows' => 3,
+                    'maxlength' => 120,
+                    'width' => '1/2',
+                ],
+                ['id' => 'show_owner', 'type' => 'switcher', 'label' => '显示维护小组', 'layout' => 'block', 'size' => 'small', 'width' => '1/2', 'default' => 1],
+                ['id' => 'allow_batch_pause', 'type' => 'switcher', 'label' => '允许批量归档', 'layout' => 'block', 'size' => 'small', 'width' => '1/2', 'default' => 1],
             ]],
             ['title' => '列表', 'fields' => [
                 ['id' => 'management_list_demo_records', 'type' => 'management_list_demo', 'settings_key' => 'management_list_demo_settings', 'width' => 'full', 'save' => false],
@@ -163,6 +189,24 @@ $eva_demo_standalone = $eva_demo_standalone ?? ($eva_demo_option_id === 'eva_dem
         ],
     ]],
 ]);
+
+// 旧版内置提示回退到文档清单的默认文案，自定义提示继续读取已保存的值。
+add_filter('option_' . $eva_demo_option_id, static function ($values) {
+    $key = 'management_list_demo_settings';
+    if (! is_array($values) || ! is_array($values[$key] ?? null)) {
+        return $values;
+    }
+    $legacy_defaults = [
+        'search_placeholder' => '搜索域名或登记人',
+        'empty_message' => '暂无符合条件的站点。',
+    ];
+    foreach ($legacy_defaults as $field => $default) {
+        if (($values[$key][$field] ?? null) === $default) {
+            unset($values[$key][$field]);
+        }
+    }
+    return $values;
+});
 
 // 3) 常规设置分组：演示 text / switcher / select（含分组+可搜索）/ textarea 等基础字段。
 \Eva::createSection($eva_demo_option_id, [

@@ -80,7 +80,7 @@ window.EvaManagementLists.my_records = () => ({
 - `columns` 可用数组或接收当前筛选值的函数。每列声明 `key`、`label`，也可设置 `width`、`sortable` 或 `value(item, filters)`。`title` 类型接收 `{ text, note }`，`status` 接收 `{ text, tone }`，`time` 接收 `{ text, dateTime }`。设置 `search` 文案即可显示搜索框。
 - `batchActions(items)` 提供 `{ value, label, disabled }` 选项，`applyBatch(action, items, signal)` 执行业务操作。`details(item)` 提供详情标题、字段和动作，`applyDetail(action, item, signal)` 处理动作。操作可返回 `{ message, error }`。数据访问及权限校验由业务接口负责。
 
-Eva 演示容器的「管理菜单 → 默认示例」使用同一列表字段，包含授权状态、主题筛选和可配置的批量动作。
+Eva 演示容器的「管理菜单 → 默认示例」使用虚构的文档清单演示文本搜索、状态与分类筛选以及批量归档。
 
 ## 菜单分组样式
 

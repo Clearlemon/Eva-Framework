@@ -1,0 +1,32 @@
+.eva-management-pages.eva-management-demo-settings .eva-tabset-panel:has(.eva-switcher-field) > .eva-advanced-grid {
+  box-sizing: border-box;
+  max-inline-size: 900px;
+  gap: 10px 22px;
+  padding: 14px 16px 16px;
+}
+
+.eva-management-demo-settings .eva-tabset-panel:has(.eva-switcher-field) > .eva-advanced-grid > .eva-advanced-child {
+  padding: 0;
+}
+
+.eva-management-demo-settings .eva-tabset-panel:has(.eva-switcher-field) > .eva-advanced-grid > .eva-advanced-child + .eva-advanced-child {
+  border-block-start: 0;
+}
+
+.eva-management-demo-settings .eva-tabset-panel:has(.eva-switcher-field) .eva-select-trigger {
+  min-block-size: 30px;
+}
+
+.eva-management-demo-settings .eva-switcher-field {
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--eva-border);
+  border-radius: var(--eva-radius);
+  background: var(--eva-soft);
+}
+
+@media (width > 900px) {
+  .eva-management-demo-settings .eva-advanced-child:has(.eva-textarea-field) {
+    grid-row: span 2;
+  }
+}
