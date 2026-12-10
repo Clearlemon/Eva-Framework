@@ -34,4 +34,31 @@
   overscroll-behavior: contain;
 }
 .eva-link-floating .eva-link-picker-current { overflow-wrap: anywhere; }
+
+.eva-link-floating.is-compact .eva-link-picker { box-shadow: var(--eva-shadow-menu); }
+.eva-link-floating.is-compact .eva-link-picker header { padding: 6px 8px 4px; }
+.eva-link-floating.is-compact .eva-link-picker nav {
+  grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+  padding: 0 8px 6px;
+  gap: 4px;
+}
+.eva-link-floating.is-compact .eva-link-picker nav button {
+  height: 26px;
+  padding-inline: 2px;
+  border: 0;
+  gap: 2px;
+  white-space: nowrap;
+}
+.eva-link-floating.is-compact .eva-link-picker nav button:focus {
+  outline: none;
+  box-shadow: none;
+}
+.eva-link-floating.is-compact .eva-link-picker nav button:focus-visible {
+  background: color-mix(in srgb, var(--eva-primary) 22%, var(--eva-surface));
+  color: var(--eva-primary-600);
+}
+.eva-link-floating.is-compact :is(.eva-link-picker-body, .eva-link-picker-custom) { padding: 6px 8px; }
+.eva-link-floating.is-compact .eva-link-picker footer { padding: 6px 8px 5px; gap: 6px; }
+.eva-link-floating.is-compact .eva-link-picker-current { padding: 0 8px 6px; }
+
 .eva-floating-panel :is(input, select, textarea) { min-width: 0; max-width: 100%; }

@@ -8,6 +8,10 @@
   var widgetState = { active: false, area: '', dragging: false, target: '' };
   var slotState = { active: '', dragging: false, target: '', index: -1, uid: '', labels: {} };
   var insertMarker = null;
+  var slotMotions = new Map();
+  var moduleExits = new Set();
+  var slotMotion = { duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' };
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // 指示线放到页面顶层，不占据插槽布局，避免鼠标命中位置因占位高度反复跳动。
   function updateInsertMarker() {
@@ -38,7 +42,9 @@
       insertMarker.appendChild(document.createElement('span'));
       document.body.appendChild(insertMarker);
     }
-    insertMarker.firstElementChild.textContent = (slotState.uid ? '松开移动组件' : '＋ 松开新增组件') + (index === 0 ? ' · 放在最前' : index === modules.length ? ' · 放在最后' : ' · 插入此处');
+    var label = slotState.labels[slotState.target] || slotState.target;
+    var position = index === 0 ? '开头' : index === modules.length ? '末尾' : '此处';
+    insertMarker.firstElementChild.textContent = (slotState.uid ? '移到' : '添加到') + '「' + label + '」 · ' + position;
     insertMarker.classList.toggle('is-first', index === 0);
     insertMarker.style.left = bounds.left + 'px';
     insertMarker.style.top = Math.max(3, Math.min(window.innerHeight - 3, y)) + 'px';
@@ -50,6 +56,7 @@
   window.addEventListener('pagehide', function () {
     slotState.dragging = false;
     updateInsertMarker();
+    clearPreviewMotion();
     window.removeEventListener('resize', updateInsertMarker);
     document.removeEventListener('scroll', updateInsertMarker, true);
   });
@@ -231,6 +238,179 @@
     return el;
   }
 
+  function slotModule(target, uid) {
+    return Array.from(target.children).find(function (node) {
+      return node.getAttribute('data-eva-builder-module') === uid;
+    });
+  }
+
+  function clearSlotMotion(slot) {
+    var state = slotMotions.get(slot);
+    if (!state) { return; }
+    slotMotions.delete(slot);
+    if (state.target) { state.target.classList.remove('eva-builder-slot-resizing'); }
+    state.animations.forEach(function (animation) { animation.cancel(); });
+  }
+
+  function clearModuleExit(state) {
+    moduleExits.delete(state);
+    state.layer.remove();
+    state.animation.cancel();
+  }
+
+  function clearPreviewMotion() {
+    slotMotions.forEach(function (_, slot) { clearSlotMotion(slot); });
+    moduleExits.forEach(clearModuleExit);
+  }
+
+  if (reducedMotion.addEventListener) {
+    reducedMotion.addEventListener('change', function (event) { if (event.matches) { clearPreviewMotion(); } });
+  }
+
+  function applySlotHtml(slot, html, requestedUid, transitions) {
+    var target = ensureSlot(slot);
+    if (!target) {
+      if (requestedUid) {
+        clearSlotMotion(slot);
+        slotMotions.set(slot, { insertionUid: requestedUid, target: null, animations: [] });
+      }
+      return;
+    }
+    // Vue/Flickity 会增强已渲染 DOM；相同服务端内容不能因此重复重建。
+    if (target.innerHTML === html || appliedSlotHtml.get(target) === html) { return; }
+    var state = slotMotions.get(slot);
+    var uid = requestedUid === undefined ? state && state.insertionUid : requestedUid;
+    if (uid) {
+      var previous = slotModule(target, uid);
+      transitions.push({
+        slot: slot,
+        uid: uid,
+        height: target.getBoundingClientRect().height,
+        opacity: previous ? Number(getComputedStyle(previous).opacity) : 0
+      });
+      clearSlotMotion(slot);
+    }
+    target.innerHTML = html;
+    appliedSlotHtml.set(target, html);
+  }
+
+  function animateSlotHeight(target, previousHeight) {
+    var difference = previousHeight - target.getBoundingClientRect().height;
+    var height = parseFloat(getComputedStyle(target).height);
+    if (Math.abs(difference) <= 1 || !Number.isFinite(height)) { return null; }
+    target.classList.add('eva-builder-slot-resizing');
+    var animation = target.animate([{ height: Math.max(0, height + difference) + 'px' }, { height: height + 'px' }], slotMotion);
+    animation.onfinish = function () { target.classList.remove('eva-builder-slot-resizing'); };
+    return animation;
+  }
+
+  function trackSlotMotion(slot, target, animations, insertionUid, pending) {
+    if (!pending && !animations.length) { return; }
+    var state = { insertionUid: insertionUid, target: target, animations: animations };
+    slotMotions.set(slot, state);
+    if (!pending) {
+      Promise.allSettled(animations.map(function (animation) { return animation.finished; })).then(function () {
+        if (slotMotions.get(slot) === state) { clearSlotMotion(slot); }
+      });
+    }
+  }
+
+  function animateSlotInsertion(change) {
+    var target = ensureSlot(change.slot);
+    var module = target && slotModule(target, change.uid);
+    if (!module || !target.getClientRects().length) { return; }
+
+    var animations = [];
+    var resize = animateSlotHeight(target, change.height);
+    if (resize) { animations.push(resize); }
+    if (change.opacity < 1) {
+      animations.push(module.animate([{ opacity: change.opacity }, { opacity: 1 }], slotMotion));
+    }
+    // 即时预览期间保留插入记录，正式 HTML 替换时从当前高度和透明度接续。
+    trackSlotMotion(change.slot, target, animations, change.uid, module.classList.contains('is-pending'));
+  }
+
+  function measureRemovalLayout(slot, removedUid) {
+    var target = ensureSlot(slot);
+    if (!target || !target.getClientRects().length) { return null; }
+    var bounds = target.getBoundingClientRect();
+    var positions = new Map();
+    var leaving = null;
+    Array.from(target.children).forEach(function (module) {
+      var uid = module.getAttribute('data-eva-builder-module');
+      if (!uid) { return; }
+      var rect = module.getBoundingClientRect();
+      if (uid === removedUid) {
+        leaving = { node: module, bounds: rect, opacity: Number(getComputedStyle(module).opacity) };
+      } else {
+        positions.set(uid, rect.top - bounds.top);
+      }
+    });
+    return { slot: slot, target: target, first: target.firstElementChild, height: bounds.height, positions: positions, leaving: leaving };
+  }
+
+  // 旧组件脱离布局后再淡出，后台返回的新 HTML 可以照常更新。
+  function fadeRemovedModule(leaving) {
+    if (leaving.node.isConnected || !leaving.opacity || leaving.bounds.bottom <= 0 || leaving.bounds.top >= window.innerHeight) { return; }
+    var layer = document.createElement('div');
+    layer.className = 'eva-builder-preview-exit';
+    layer.inert = true;
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.top = leaving.bounds.top + 'px';
+    layer.style.left = leaving.bounds.left + 'px';
+    layer.style.width = leaving.bounds.width + 'px';
+
+    // 退场元素移除标识，定位和选中继续使用最新画布。
+    var selectors = '[data-eva-builder-module], [data-eva-builder-slot], [id]';
+    [leaving.node].concat(Array.from(leaving.node.querySelectorAll(selectors))).forEach(function (node) {
+      node.removeAttribute('data-eva-builder-module');
+      node.removeAttribute('data-eva-builder-slot');
+      node.removeAttribute('id');
+      node.classList.remove('is-selected');
+    });
+    layer.appendChild(leaving.node);
+    document.body.appendChild(layer);
+
+    var animation = layer.animate([{ opacity: leaving.opacity }, { opacity: 0, transform: 'translateY(-4px)' }], {
+      duration: 175, easing: 'ease-out', fill: 'both'
+    });
+    var state = { layer: layer, animation: animation };
+    moduleExits.add(state);
+    animation.onfinish = function () { clearModuleExit(state); };
+  }
+
+  function animateSlotRemoval(change) {
+    var target = ensureSlot(change.slot);
+    if (target === change.target && target.firstElementChild === change.first) { return; }
+    clearSlotMotion(change.slot);
+    if (change.leaving) { fadeRemovedModule(change.leaving); }
+    if (!target || !target.getClientRects().length) { return; }
+
+    var animations = [];
+    var top = target.getBoundingClientRect().top;
+    Array.from(target.children).forEach(function (module) {
+      var previousTop = change.positions.get(module.getAttribute('data-eva-builder-module'));
+      if (previousTop === undefined) { return; }
+      var distance = previousTop - (module.getBoundingClientRect().top - top);
+      if (Math.abs(distance) > 1) {
+        animations.push(module.animate([{ translate: '0 ' + distance + 'px' }, { translate: '0 0px' }], slotMotion));
+      }
+    });
+    var resize = animateSlotHeight(target, change.height);
+    if (resize) { animations.push(resize); }
+    trackSlotMotion(change.slot, target, animations);
+  }
+
+  // 定位到标签内部的区域时，同时打开它所在的标签。
+  function revealLayoutArea(target) {
+    var area = target && target.closest('[data-eva-layout-tab]');
+    while (area) {
+      var control = document.getElementById(area.getAttribute('data-eva-layout-tab'));
+      if (control) { control.checked = true; }
+      area = area.parentElement.closest('[data-eva-layout-tab]');
+    }
+  }
+
   function findStructure(id) {
     return Array.from(document.querySelectorAll('[data-eva-builder-structure]')).find(function (node) {
       return node.getAttribute('data-eva-builder-structure') === id;
@@ -261,10 +441,61 @@
     updateSlots();
   }
 
+  function quickButton(action, label, type, field) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('data-eva-builder-action', action);
+    button.setAttribute('data-eva-builder-quick-type', type);
+    if (field) { button.setAttribute('data-eva-builder-quick-field', field); }
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.title = label;
+    return button;
+  }
+
+  function renderQuickTools(toolbar, fields, open) {
+    var group = toolbar.querySelector(':scope > .eva-builder-preview-shortcuts');
+    if (!fields || !fields.length) {
+      if (group) { group.remove(); }
+      return;
+    }
+    if (!group) {
+      group = document.createElement('div');
+      group.className = 'eva-builder-preview-shortcuts';
+      toolbar.insertBefore(group, toolbar.querySelector('.eva-builder-preview-tools'));
+    }
+    var signature = JSON.stringify(fields);
+    if (group._evaFields !== signature) {
+      var direct = document.createElement('div');
+      direct.className = 'eva-builder-preview-quick-fields';
+      fields.forEach(function (field) {
+        direct.appendChild(quickButton('quick-field', field.label, field.type, field.id));
+      });
+      group.replaceChildren(direct, quickButton('quick-settings', '快捷设置', 'settings'));
+      group._evaFields = signature;
+    }
+    group.querySelectorAll('button').forEach(function (button) {
+      var compact = button.getAttribute('data-eva-builder-action') === 'quick-settings';
+      var expanded = open && open.compact === compact && (compact || open.field === button.getAttribute('data-eva-builder-quick-field'));
+      var value = expanded ? 'true' : 'false';
+      if (button.getAttribute('aria-expanded') !== value) { button.setAttribute('aria-expanded', value); }
+    });
+  }
+
+  // 可用入口随各组件的工具栏显示，打开状态只归属触发字段编辑的组件。
+  function syncQuickTools(fieldsByUid, open) {
+    document.querySelectorAll('[data-eva-builder-module] > .eva-builder-preview-toolbar').forEach(function (toolbar) {
+      var uid = toolbar.parentElement.getAttribute('data-eva-builder-module');
+      var fields = Object.prototype.hasOwnProperty.call(fieldsByUid, uid) ? fieldsByUid[uid] : null;
+      renderQuickTools(toolbar, fields, open && open.uid === uid ? open : null);
+    });
+  }
+
   window.addEventListener('message', function (event) {
     if (event.origin !== window.location.origin || event.source !== window.parent || !event.data) { return; }
     if (event.data.type === 'eva-builder-preview-locate') {
       var target = event.data.kind === 'slot' ? ensureSlot(event.data.id) : findStructure(event.data.id);
+      revealLayoutArea(target);
       locatePreviewTarget(target);
       return;
     }
@@ -284,6 +515,7 @@
     if (event.data.type === 'eva-builder-drag-state') {
       document.body.classList.toggle('eva-builder-is-dragging', !!event.data.active);
       slotState.dragging = !!event.data.active && !!event.data.moduleType && !event.data.widgetDragging;
+      if (slotState.dragging) { clearPreviewMotion(); }
       slotState.target = slotState.dragging ? String(event.data.slot || '') : '';
       slotState.index = slotState.dragging && Number.isInteger(event.data.index) ? event.data.index : -1;
       slotState.uid = slotState.dragging ? String(event.data.uid || '') : '';
@@ -312,14 +544,28 @@
     if (event.data.type !== 'eva-builder-preview-html') { return; }
     slotState.labels = event.data.slotLabels || {};
     var slots = event.data.slots || {};
+    var canAnimate = !browsing && !slotState.dragging && !reducedMotion.matches && typeof Element.prototype.animate === 'function';
+    var insertion = canAnimate ? event.data.insertion : null;
+    var removal = canAnimate ? event.data.removal : null;
+    // 先记录还在退场的区域。服务端替换外层布局时，嵌套区域也能继续原来的位移。
+    var removals = new Map();
+    if (canAnimate) {
+      slotMotions.forEach(function (state, slot) {
+        if (state.insertionUid || (insertion && insertion.slot === slot)) { return; }
+        var change = measureRemovalLayout(slot);
+        if (change) { removals.set(slot, change); }
+      });
+    }
+    if (removal && Object.prototype.hasOwnProperty.call(slots, removal.slot)) {
+      var change = measureRemovalLayout(removal.slot, removal.uid);
+      if (change && change.leaving) { removals.set(removal.slot, change); }
+    }
+    var transitions = [];
     Object.keys(slots).forEach(function (slot) {
-      var target = ensureSlot(slot);
-      var html = slots[slot] || '';
-      // Vue/Flickity 会增强已渲染 DOM；相同服务端内容不能因此重复重建。
-      if (target && target.innerHTML !== html && appliedSlotHtml.get(target) !== html) {
-        target.innerHTML = html;
-        appliedSlotHtml.set(target, html);
-      }
+      var uid;
+      if (insertion && insertion.slot === slot) { uid = insertion.uid; }
+      if (removal && removal.slot === slot) { uid = ''; }
+      applySlotHtml(slot, slots[slot] || '', uid, transitions);
     });
     var structures = event.data.structures || {};
     Object.keys(structures).forEach(function (id) {
@@ -330,11 +576,18 @@
     });
     if (!browsing) {
       slotState.active = event.data.activeSlot || '';
+      if (slotState.active) { revealLayoutArea(ensureSlot(slotState.active)); }
       selectedStructure = event.data.selectedStructure || '';
       setSelected(event.data.selectedUid || '');
+      syncQuickTools(event.data.quickFieldsByUid || {}, event.data.quickOpen);
       updateStructures();
       updateMenuLocations();
       updateWidgetAreas();
+      slotMotions.forEach(function (state, slot) {
+        if (state.target && !state.target.isConnected) { clearSlotMotion(slot); }
+      });
+      transitions.forEach(animateSlotInsertion);
+      removals.forEach(animateSlotRemoval);
     }
   });
 
@@ -376,7 +629,14 @@
     var actionButton = target.closest('[data-eva-builder-action]');
     var module = target.closest('[data-eva-builder-module]');
     if (!module) { return; }
-    if (!link && !actionButton && !target.closest('[data-eva-builder-drag-handle]') && target.closest('button, input, select, textarea, [role="button"], [contenteditable="true"]')) { return; }
+    if (!link && !actionButton && !target.closest('[data-eva-builder-drag-handle]') && target.closest('button, input, select, textarea, .eva-builder-layout-tab-label, [role="button"], [contenteditable="true"]')) { return; }
+    var area = target.closest('.eva-builder-layout-area[data-eva-builder-slot]');
+    if (!actionButton && area && module.contains(area)) {
+      event.preventDefault();
+      event.stopPropagation();
+      window.parent.postMessage({ type: 'eva-builder-slot-select', slot: area.getAttribute('data-eva-builder-slot') }, window.location.origin);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     var uid = module.getAttribute('data-eva-builder-module') || '';
@@ -384,7 +644,8 @@
     window.parent && window.parent.postMessage({
       type: 'eva-builder-module-action',
       uid: uid,
-      action: actionButton ? actionButton.getAttribute('data-eva-builder-action') : 'select'
+      action: actionButton ? actionButton.getAttribute('data-eva-builder-action') : 'select',
+      field: actionButton ? actionButton.getAttribute('data-eva-builder-quick-field') : ''
     }, window.location.origin);
   }
 

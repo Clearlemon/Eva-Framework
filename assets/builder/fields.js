@@ -81,6 +81,7 @@
         return {
           id: slot.id,
           label: slot.label,
+          depth: slot.owners.length,
           active: slot.id === activeSlot,
           items: Array.isArray(value.slots[slot.id]) ? value.slots[slot.id] : []
         };
@@ -198,6 +199,216 @@
       return (Array.isArray(fields) ? fields : []).filter(function (field) {
         return dependencyVisible(field, values || {});
       });
+    },
+
+    quickToolbarModule: function (item) {
+      var module = item && this.registry()[item.type];
+      return module && Array.isArray(module.toolbar_fields) && module.toolbar_fields.length ? module : null;
+    },
+
+    quickFieldsEnabled: function (item) {
+      var module = this.quickToolbarModule(item);
+      if (!module) { return false; }
+      var enabled = item.toolbar_fields_enabled ?? module.toolbar_fields_enabled ?? true;
+      return enabled === true || enabled === 1 || enabled === '1';
+    },
+
+    setQuickFieldsEnabled: function (enabled) {
+      var item = this.selectedItem();
+      if (!this.quickToolbarModule(item)) { return; }
+      var next = this.items().map(function (entry) {
+        return entry.uid === item.uid ? Object.assign({}, entry, { toolbar_fields_enabled: !!enabled }) : entry;
+      });
+      this.emitItems(next);
+    },
+
+    quickFields: function (item) {
+      item = item || this.selectedItem();
+      if (!this.quickFieldsEnabled(item)) { return []; }
+      var module = this.quickToolbarModule(item);
+      var fields = this.visibleFields(module.fields, item.values || {});
+      return Array.from(new Set(module.toolbar_fields)).map(function (id) {
+        return fields.find(function (field) { return field.id === id; });
+      }).filter(function (field) {
+        return field && !field.disabled && !field.readonly &&
+          (field.type === 'icon' || field.type === 'spinner' ||
+            (field.type === 'link' && (field.internal_picker === true || field.internal_picker === 'true' || field.internalPicker === true)));
+      });
+    },
+
+    previewQuickFields: function (slots, value) {
+      var values = (value || this.builderValue()).slots;
+      var result = Object.create(null);
+      slots.forEach(function (slot) {
+        (values[slot.id] || []).forEach(function (item) {
+          if (!item || !item.uid) { return; }
+          var fields = this.quickFields(item);
+          if (fields.length) {
+            result[item.uid] = fields.map(function (field) {
+              return { id: field.id, type: field.type, label: this.tv(field.title || field.id) };
+            }, this);
+          }
+        }, this);
+      }, this);
+      return result;
+    },
+
+    quickActiveField: function () {
+      var selection = this.quickSettings;
+      if (!selection || selection.uid !== this.selectedUid || selection.slot !== this.currentSlotId()) { return null; }
+      return this.quickFields().find(function (field) { return field.id === selection.field; }) || null;
+    },
+
+    quickFieldIcon: function (field) {
+      return { icon: 'ri-grid-line', spinner: 'ri-list-ordered', link: 'ri-links-line' }[field.type];
+    },
+
+    quickCanvasTrigger: function (selection) {
+      var frame = this.currentPreviewFrame();
+      if (!frame) { return null; }
+      var module = frame.contentDocument.querySelector('[data-eva-builder-module="' + CSS.escape(selection.uid) + '"]');
+      var selector = selection.compact ? '[data-eva-builder-action="quick-settings"]' :
+        '[data-eva-builder-quick-field="' + CSS.escape(selection.field) + '"]';
+      var button = module && module.querySelector(':scope > .eva-builder-preview-toolbar ' + selector);
+      return button && button.getClientRects().length ? button : null;
+    },
+
+    openQuickSettings: function (fieldId) {
+      var fields = this.quickFields();
+      if (!fields.length || (fieldId && !fields.some(function (field) { return field.id === fieldId; }))) { return; }
+      var selection = { uid: this.selectedUid, slot: this.currentSlotId(), field: fieldId, compact: !fieldId };
+      if (this.quickSettings && this.quickSettings.uid === selection.uid &&
+          this.quickSettings.compact === selection.compact &&
+          (selection.compact || this.quickSettings.field === fieldId)) {
+        this.closeQuickSettings(true);
+        return;
+      }
+      var frame = this.currentPreviewFrame();
+      var trigger = frame && this.quickCanvasTrigger(selection);
+      if (!trigger || !frame.clientWidth || !frame.clientHeight) { return; }
+      var bounds = frame.getBoundingClientRect();
+      var rect = trigger.getBoundingClientRect();
+      var scaleX = bounds.width / frame.clientWidth, scaleY = bounds.height / frame.clientHeight;
+      selection.rect = {
+        left: bounds.left + rect.left * scaleX, top: bounds.top + rect.top * scaleY,
+        width: rect.width * scaleX, height: rect.height * scaleY
+      };
+      this.stopQuickSettingsTracking();
+      this.quickSettings = selection;
+      this.startQuickSettingsTracking(frame.contentDocument);
+      this.postPreviewHtml({});
+      this.focusQuickPanel();
+    },
+
+    selectQuickField: function (id) {
+      if (!this.quickSettings || !this.quickSettings.compact) { return; }
+      if (!this.quickFields().some(function (field) { return field.id === id; })) { return; }
+      this.quickSettings.field = id;
+      this.focusQuickPanel();
+    },
+
+    updateQuickField: function (field, value) {
+      if (field && this.quickActiveField() === field) { this.updateChild(field, value); }
+    },
+
+    validateQuickSettings: function () {
+      var selection = this.quickSettings;
+      if (selection && (selection.uid !== this.selectedUid || selection.slot !== this.currentSlotId() ||
+          (selection.field ? !this.quickActiveField() : !this.quickFields().length))) {
+        this.closeQuickSettings(false);
+      }
+    },
+
+    quickPickerAnchor: function () { return this.$refs.quickAnchor; },
+
+    quickAnchorStyle: function () {
+      var rect = this.quickSettings.rect;
+      return { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' };
+    },
+
+    quickPanelStyle: function () {
+      var rect = this.quickSettings.rect;
+      var menu = !this.quickSettings.field;
+      var width = Math.min(menu ? 176 : 174, window.innerWidth - 16);
+      var below = window.innerHeight - rect.top - rect.height - 14;
+      var above = rect.top - 14;
+      var upwards = below < (menu ? 42 + this.quickFields().length * 30 : 68) && above > below;
+      return {
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px',
+        width: width + 'px',
+        top: upwards ? 'auto' : rect.top + rect.height + 6 + 'px',
+        bottom: upwards ? window.innerHeight - rect.top + 6 + 'px' : 'auto',
+        maxHeight: Math.max(0, upwards ? above : below) + 'px'
+      };
+    },
+
+    focusQuickPanel: function () {
+      this.$nextTick(function () {
+        var panel = this.$refs.quickPanel;
+        var target = panel && (panel.querySelector('input') || panel.querySelector('button'));
+        if (target) { target.focus({ preventScroll: true }); }
+      });
+    },
+
+    startQuickSettingsTracking: function (doc) {
+      this._quickSettingsDocument = doc;
+      doc.addEventListener('pointerdown', this.onQuickSettingsOutside, true);
+      doc.addEventListener('keydown', this.onQuickSettingsKey);
+      doc.addEventListener('scroll', this.onQuickCanvasMoved, true);
+      document.addEventListener('pointerdown', this.onQuickSettingsOutside, true);
+      document.addEventListener('keydown', this.onQuickSettingsKey);
+      window.addEventListener('resize', this.onQuickCanvasMoved);
+      window.addEventListener('scroll', this.onQuickCanvasMoved);
+    },
+
+    stopQuickSettingsTracking: function () {
+      var doc = this._quickSettingsDocument;
+      if (!doc) { return; }
+      doc.removeEventListener('pointerdown', this.onQuickSettingsOutside, true);
+      doc.removeEventListener('keydown', this.onQuickSettingsKey);
+      doc.removeEventListener('scroll', this.onQuickCanvasMoved, true);
+      document.removeEventListener('pointerdown', this.onQuickSettingsOutside, true);
+      document.removeEventListener('keydown', this.onQuickSettingsKey);
+      window.removeEventListener('resize', this.onQuickCanvasMoved);
+      window.removeEventListener('scroll', this.onQuickCanvasMoved);
+      this._quickSettingsDocument = null;
+    },
+
+    onQuickCanvasMoved: function () { this.closeQuickSettings(false); },
+
+    onQuickSettingsOutside: function (event) {
+      if (event.currentTarget === this._quickSettingsDocument) {
+        if (event.target.closest('[data-eva-builder-action="quick-field"],[data-eva-builder-action="quick-settings"]')) { return; }
+      } else if (!this.$refs.quickPanel || this.$refs.quickPanel.contains(event.target)) {
+        // 图标以及链接选择器自行处理其内部和外部点击，包括链接的资源下拉层。
+        return;
+      }
+      this.closeQuickSettings(false);
+    },
+
+    onQuickSettingsKey: function (event) {
+      if (event.key === 'Escape' && !event.defaultPrevented &&
+          (this.$refs.quickPanel || event.currentTarget === this._quickSettingsDocument)) {
+        event.preventDefault();
+        this.closeQuickSettings(true);
+      }
+    },
+
+    closeQuickSettings: function (restoreFocus) {
+      var selection = this.quickSettings;
+      if (!selection) { return; }
+      var active = document.activeElement;
+      var focus = restoreFocus && (active === document.body || active === this.$refs.previewFrame ||
+        (this.$refs.quickPanel && this.$refs.quickPanel.contains(active)));
+      this.stopQuickSettingsTracking();
+      this.quickSettings = null;
+      this.postPreviewHtml({});
+      if (focus) {
+        this.$nextTick(function () {
+          var trigger = this.quickCanvasTrigger(selection);
+          if (trigger) { trigger.focus({ preventScroll: true }); }
+        });
+      }
     },
 
     // 功能：取选中实例某字段值。

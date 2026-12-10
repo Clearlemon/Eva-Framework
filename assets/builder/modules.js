@@ -80,11 +80,16 @@
       this.selectedUid = '';
       this.selectedStructureId = '';
       this.pageMenuOpen = false;
+      this.closeLayoutPicker();
       this.reloadPreviewFrame();
     },
 
     // 功能：Builder 可编辑的 hook slot 清单（多页面模式下取当前页面的）。
     slots: function (page) {
+      return this.layoutSlots(this.rootSlots(page), this.modelValue?.slots || {});
+    },
+
+    rootSlots: function (page) {
       page = page || this.currentPage();
       var slots = page ? page.slots : (Array.isArray(this.field.slots) ? this.field.slots : []);
       if (!slots.length) {
@@ -143,7 +148,8 @@
         var excluded = groupNames.some(function (name) {
           return name !== undefined && name !== null && excludedGroups.indexOf(String(name)) !== -1;
         });
-        return !excluded && (allowed === null || allowed.indexOf(key) !== -1);
+        var offered = allowed === null ? reg[key].show_in_library !== false : allowed.indexOf(key) !== -1;
+        return offered && !reg[key].layout && !excluded;
       }).map(function (key) {
         var group = reg[key].group || 'default';
         var groupId = typeof group === 'object' ? (group.id || group.key || 'default') : group;
@@ -195,15 +201,19 @@
     },
 
     // 功能：发出更新。
-    emitItems: function (next) {
+    emitItems: function (next, value, motion) {
       if (!this.usesSlots()) {
         this.$emit('update:modelValue', next);
         return;
       }
-      var value = this.builderValue();
-      value.slots[this.currentSlotId()] = next;
+      value = value || this.builderValue();
+      var slot = this.currentSlotId();
+      value.slots[slot] = next;
+      if (motion && this.canvasMode === 'edit') {
+        this._previewMotion = { kind: motion.kind, slot: slot, uid: motion.uid };
+      }
       this.previewSeq += 1;
-      this.postPreviewHtml(this.optimisticSlotsFromValue(value));
+      this.postPreviewHtml(this.optimisticSlotsFromValue(value), null, value);
       this.$emit('update:modelValue', value);
     },
 
@@ -224,34 +234,35 @@
     },
 
     // 功能：从左侧加入一个模块实例。
-    addModule: function (type) {
-      this.selectedStructureId = '';
-      var next = clone(this.items());
-      var uid = genUid();
-      next.push({ uid: uid, type: type, values: this.defaultsFor(type) });
-      this.emitItems(next);
-      this.selectedUid = uid;
+    addModule: function (type, animate) {
+      this.addModuleAt(type, this.items().length, animate);
     },
 
     // 功能：按指定位置插入模块实例。
-    addModuleAt: function (type, index) {
+    addModuleAt: function (type, index, animate) {
+      if (!this.canPlaceLayout(type, '', this.currentSlotId())) { return; }
       this.selectedStructureId = '';
       var next = clone(this.items());
       var uid = genUid();
       var at = Math.max(0, Math.min(index, next.length));
       next.splice(at, 0, { uid: uid, type: type, values: this.defaultsFor(type) });
-      this.emitItems(next);
       this.selectedUid = uid;
+      this.emitItems(next, null, animate ? { kind: 'insertion', uid: uid } : null);
     },
 
     // 功能：删除实例。
     removeItem: function (uid) {
-      var next = this.items().filter(function (it) { return it.uid !== uid; });
-      this.emitItems(clone(next));
+      var items = this.items();
+      var removed = items.find(function (item) { return item.uid === uid; });
+      if (!removed) { return; }
+      var value = this.usesSlots() ? this.builderValue() : null;
+      if (value) { this.removeLayoutAreas(removed, value.slots); }
+      var next = items.filter(function (item) { return item.uid !== uid; });
       if (this.selectedUid === uid) {
         this.selectedUid = '';
         this.rightTab = 'page';
       }
+      this.emitItems(clone(next), value, { kind: 'removal', uid: uid });
     },
 
     // 功能：移动实例，保留中间其他组件的相对顺序。
@@ -274,8 +285,10 @@
       if (idx < 0) { return; }
       var copy = clone(next[idx]);
       copy.uid = genUid();
+      var value = this.usesSlots() ? this.builderValue() : null;
+      if (value) { this.copyLayoutAreas(next[idx], copy, value.slots); }
       next.splice(idx + 1, 0, copy);
-      this.emitItems(next);
+      this.emitItems(next, value);
       this.selectedUid = copy.uid;
     },
 

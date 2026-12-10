@@ -69,11 +69,13 @@
       if (from >= 0) { this.moveItem(drag.uid, index - from - (index > from ? 1 : 0)); }
     },
 
-    keyboardSlotItemMove: function (event, uid, offset) {
+    moveSlotItem: function (event, uid, offset) {
       if (this.slotItemDrag || !this.moveItem(uid, offset)) { return; }
-      var handle = event.currentTarget;
+      var button = event.currentTarget;
       this.$nextTick(function () {
-        if (handle.isConnected) { handle.focus({ preventScroll: true }); }
+        if (!button.isConnected) { return; }
+        var target = button.disabled ? button.closest('.eva-pb-slot-item')?.querySelector('.eva-pb-slot-grip:enabled') : button;
+        if (target) { target.focus({ preventScroll: true }); }
       });
     },
 
@@ -193,6 +195,7 @@
       if (!source) { return; }
       var from = value.slots[source.id].slice();
       var index = from.findIndex(function (item) { return item.uid === uid; });
+      if (!this.canPlaceLayout(from[index].type, uid, target.slot)) { return; }
       var into = source.id === target.slot ? from : (value.slots[target.slot] || []).slice();
       var at = Math.max(0, Math.min(target.index, into.length));
       if (!Number.isFinite(at)) { return; }

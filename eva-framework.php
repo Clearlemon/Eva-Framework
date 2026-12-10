@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Eva Framework
  * Description:       Eva —— 轻量、现代、好看的 WordPress 后台设置框架（CSF 替代方案）。
- * Version:           1.4.0-len.63
+ * Version:           1.4.0-len.64
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            青柠
@@ -20,7 +20,7 @@ if (defined('EVA_FW_LOADED')) {
 }
 define('EVA_FW_LOADED', true);
 
-define('EVA_FW_VERSION', '1.4.0-len.63');
+define('EVA_FW_VERSION', '1.4.0-len.64');
 define('EVA_FW_FILE', __FILE__);
 define('EVA_FW_DIR', plugin_dir_path(__FILE__));
 
@@ -85,6 +85,8 @@ require_once EVA_FW_DIR . 'Fields/Builder/SaveHistory.php';
 add_action('wp_ajax_eva_fw_builder_history', ['Eva\\Framework\\Builder\\SaveHistory', 'ajax_get']);
 require_once EVA_FW_DIR . 'Fields/Builder/MenuLocations.php';
 require_once EVA_FW_DIR . 'Fields/Builder/FixedStructure.php';
+require_once EVA_FW_DIR . 'Fields/Builder/Layout.php';
+\Eva\Framework\Builder\Layout::register();
 // 字段后端处理器：与 Fields/<name>/<name>.js 对应，集中承载字段清洗与字段专属 AJAX。
 foreach (glob(EVA_FW_DIR . 'includes/admin/Fields/class-eva-field-*.php') as $eva_fw_field_file) {
     require_once $eva_fw_field_file;

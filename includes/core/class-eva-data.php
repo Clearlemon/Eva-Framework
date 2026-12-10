@@ -660,18 +660,11 @@ class Data
      */
     private static function sanitize_builder_items($items)
     {
-        if (! is_array($items)) {
-            return [];
-        }
-
-        $clean = [];
-        foreach ($items as $item) {
-            if (! is_array($item) || empty($item['type'])) {
-                continue;
-            }
-            $type = sanitize_key((string) $item['type']);
-            $values = isset($item['values']) && is_array($item['values']) ? $item['values'] : [];
-            $modules = \Eva::get_builder_modules();
+        $clean = \Eva::normalize_builder_items($items);
+        $modules = \Eva::get_builder_modules();
+        foreach ($clean as $index => $item) {
+            $type = $item['type'];
+            $values = $item['values'];
             if (isset($modules[$type])) {
                 $fields = isset($modules[$type]['fields']) ? (array) $modules[$type]['fields'] : [];
                 foreach ((array) ($modules[$type]['tabs'] ?? []) as $tab) {
@@ -682,11 +675,7 @@ class Data
             } else {
                 $values = self::deep_clean_values($values);
             }
-            $clean[] = [
-                'uid'    => isset($item['uid']) ? sanitize_key((string) $item['uid']) : '',
-                'type'   => $type,
-                'values' => $values,
-            ];
+            $clean[$index]['values'] = $values;
         }
 
         return $clean;

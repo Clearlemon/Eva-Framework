@@ -43,6 +43,7 @@
       if (!changed) {
         return;
       }
+      this.closeLayoutPicker();
       this.onModuleDragEnd();
       this.onWidgetDragEnd();
       this.canvasMode = mode;
@@ -51,6 +52,7 @@
 
     // 重建 iframe 可从浏览过的页面返回当前构建目标，草稿继续由构建器持有。
     reloadPreviewFrame: function () {
+      this.closeQuickSettings(false);
       if (!this.usesSlots()) {
         return;
       }
@@ -59,6 +61,7 @@
       this._previewDocument = null;
       this._previewContainerRequest = null;
       this._previewLocation = null;
+      this._previewMotion = null;
       this.previewSeq += 1;
       this.previewFrameKey += 1;
       this._previewCache = new Map();
@@ -226,6 +229,13 @@
       if (this.canvasMode !== 'edit' || !this.currentPreviewFrame()) {
         return;
       }
+      if (event.data.type === 'eva-builder-slot-select') {
+        if (this.slots().some(function (slot) { return slot.id === event.data.slot; })) {
+          this.rightTab = 'page';
+          this.selectSlot(event.data.slot);
+        }
+        return;
+      }
       if (event.data.type === 'eva-builder-module-drag') {
         this.handleModulePointerDrag(event.data);
         return;
@@ -270,6 +280,11 @@
       this.selectedUid = uid;
       this.selectedStructureId = '';
       this.rightTab = 'component';
+      if (action === 'quick-field' || action === 'quick-settings') {
+        this.openQuickSettings(action === 'quick-field' ? String(event.data.field || '') : '');
+        return;
+      }
+      this.closeQuickSettings(false);
       if (action === 'up') {
         this.moveItem(uid, -1);
       } else if (action === 'down') {
@@ -304,7 +319,20 @@
 
     // 功能：生成预览工具条 HTML，先用于本地乐观预览，随后由 PHP 真实渲染替换。
     previewToolsHtml: function () {
-      return '<button type="button" class="eva-builder-preview-drag-handle" data-eva-builder-drag-handle aria-label="拖动组件到其他插槽" title="拖动组件到其他插槽（Esc 取消）">⠿</button>' + '<div class="eva-builder-preview-tools" role="group" aria-label="组件操作">' + '<button type="button" data-eva-builder-action="up">' + this.t('pb_move_up') + '</button>' + '<button type="button" data-eva-builder-action="down">' + this.t('pb_move_down') + '</button>' + '<button type="button" data-eva-builder-action="duplicate">' + this.t('pb_duplicate') + '</button>' + '<button type="button" data-eva-builder-action="remove">' + this.t('pb_delete') + '</button>' + '</div>';
+      var labels = {
+        up: 'pb_move_up',
+        down: 'pb_move_down',
+        duplicate: 'pb_duplicate',
+        remove: 'pb_delete'
+      };
+      var buttons = Object.keys(labels).map(function (action) {
+        var label = esc(this.t(labels[action]));
+        return '<button type="button" data-eva-builder-action="' + action + '" aria-label="' + label + '" title="' + label + '"></button>';
+      }, this).join('');
+
+      return '<div class="eva-builder-preview-toolbar" role="group" aria-label="组件操作">'
+        + '<button type="button" class="eva-builder-preview-drag-handle" data-eva-builder-drag-handle aria-label="拖动组件到其他插槽" title="拖动组件到其他插槽（Esc 取消）">⠿</button>'
+        + '<div class="eva-builder-preview-tools">' + buttons + '</div></div>';
     },
 
     // 功能：用模块的前端 render 或 preview 模板生成即时真实预览。
@@ -337,11 +365,15 @@
         try {
           var current = frame && frame.contentDocument && frame.contentDocument.querySelector('[data-eva-builder-module="' + uid + '"]');
           if (current) {
-            if (!current.classList.contains('eva-builder-module-moving')) {
+            if (!current.classList.contains('eva-builder-module-moving') && !current.querySelector('.eva-builder-slot-resizing, .eva-builder-preview-shortcuts')) {
               return current.outerHTML;
             }
             var stable = current.cloneNode(true);
             stable.classList.remove('eva-builder-module-moving');
+            stable.querySelectorAll('.eva-builder-slot-resizing').forEach(function (slot) {
+              slot.classList.remove('eva-builder-slot-resizing');
+            });
+            stable.querySelectorAll('.eva-builder-preview-shortcuts').forEach(function (tools) { tools.remove(); });
             return stable.outerHTML;
           }
         } catch (error) {}
@@ -367,23 +399,34 @@
     },
 
     // 功能：向 iframe 发送 HTML 更新。
-    postPreviewHtml: function (slots, structures) {
+    postPreviewHtml: function (slots, structures, value) {
       var frame = this.currentPreviewFrame();
       if (!frame) {
         return;
       }
-      frame.contentWindow.postMessage({
+      slots = slots || {};
+      var pageSlots = this.slots();
+      var message = {
         type: 'eva-builder-preview-html',
-        slots: slots || {},
-        slotLabels: this.slots().reduce(function (labels, slot) {
+        slots: slots,
+        slotLabels: pageSlots.reduce(function (labels, slot) {
           labels[slot.id] = this.tv(slot.label);
           return labels;
         }.bind(this), {}),
         structures: structures || {},
         activeSlot: this.currentSlotId(),
         selectedUid: this.selectedUid || '',
-        selectedStructure: this.selectedStructureId || ''
-      }, window.location.origin);
+        selectedStructure: this.selectedStructureId || '',
+        quickFieldsByUid: this.canvasMode === 'edit' ? this.previewQuickFields(pageSlots, value) : {},
+        quickOpen: this.quickSettings && this.quickSettings.uid === this.selectedUid ?
+          { uid: this.quickSettings.uid, compact: this.quickSettings.compact, field: this.quickSettings.field } : null
+      };
+      var motion = this._previewMotion;
+      if (motion && Object.prototype.hasOwnProperty.call(slots, motion.slot)) {
+        message[motion.kind] = { slot: motion.slot, uid: motion.uid };
+        this._previewMotion = null;
+      }
+      frame.contentWindow.postMessage(message, window.location.origin);
     },
 
     // 功能：通知 iframe 当前是否处于拖拽投放状态。
@@ -477,6 +520,9 @@
         })) {
           return null;
         }
+        if (!this.canPlaceLayout(this.draggingModule, this.draggingUid, slot)) {
+          return null;
+        }
         var items = this.builderValue().slots[slot] || [];
         var modules = Array.from(target.querySelectorAll('[data-eva-builder-module]')).filter(function (module) {
           return module.closest('[data-eva-builder-slot]') === target;
@@ -517,7 +563,8 @@
         slots: slots
       });
       var structureValues = this.structureValues();
-      var key = (this.previewRole || 'current') + '|' + (this.activePage || '') + '|' + serialized + '|' + JSON.stringify(structureValues);
+      var mode = this.canvasMode === 'preview' ? 'preview' : 'edit';
+      var key = mode + '|' + (this.previewRole || 'current') + '|' + (this.activePage || '') + '|' + serialized + '|' + JSON.stringify(structureValues);
       this._previewCache = this._previewCache || new Map();
       if (this._previewCache.has(key)) {
         var cached = this._previewCache.get(key);
@@ -532,6 +579,7 @@
       var fd = new FormData();
       fd.append('action', 'eva_fw_render_builder_preview');
       fd.append('nonce', cfg.nonce || '');
+      fd.append('preview_mode', mode);
       fd.append('preview_role', this.previewRole || 'current');
       fd.append('value', serialized);
       fd.append('option_id', this.field.fixed_option_id || '');
@@ -569,6 +617,7 @@
     },
 
     /** 解绑预览通信并结束拖拽状态。 */unbindPreviewEvents: function () {
+      this.closeQuickSettings(false);
       window.removeEventListener('message', this.handlePreviewMessage);
       document.removeEventListener('keydown', this.cancelPreviewModuleDrag);
       window.removeEventListener('blur', this.cancelPreviewModuleDrag);

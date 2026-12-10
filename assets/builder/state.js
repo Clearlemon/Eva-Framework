@@ -42,6 +42,7 @@
         historyRestoreConfirm: false,
         selectedUid: '',
         selectedStructureId: '',
+        quickSettings: null,
         leftTab: 'components',
         rightTab: 'page',
         device: 'desktop',
@@ -52,6 +53,9 @@
         activePage: '',
         slotItemDrag: null,
         pageMenuOpen: false,
+        layoutPickerOpen: false,
+        layoutAxis: 'row',
+        layoutSlot: '',
         draggingModule: '',
         draggingUid: '',
         draggingMenuLocation: '',
@@ -468,6 +472,7 @@
 
         handler: function () {
           this.finishSlotItemDrag();
+          this.validateQuickSettings();
           this.queuePreview();
         }
       },
@@ -489,8 +494,13 @@
         this.finishSlotItemDrag();
       },
 
+      selectedUid: function () {
+        this.validateQuickSettings();
+      },
+
       activeSlot: function () {
         this.finishSlotItemDrag();
+        this.validateQuickSettings();
         // 区域选择只更新画布标记，滚动过程中保留原来的组件 DOM。
         this.postPreviewHtml({});
       },

@@ -8,8 +8,8 @@
   if (typeof window === 'undefined') { return; }
   window.EvaUI = window.EvaUI || {};
 
-  var gsapPromise = null;
   var pickerScript = document.currentScript && document.currentScript.src;
+  var ICON_GRID = { columns: 6, gap: 6, bufferRows: 2 };
   // 浮层挂到 body 后仍需继承字段所在外壳的配色和字体。
   function Popover_Theme(element) {
     var computed = window.getComputedStyle(element), style = {};
@@ -22,25 +22,6 @@
     });
     return style;
   }
-  // 优先复用框架配置及已加载的 GSAP；独立使用组件时也读取同目录内的本地资源。
-  function Ensure_Gsap() {
-    if (window.gsap) { return Promise.resolve(window.gsap); }
-    if (gsapPromise) { return gsapPromise; }
-    var config = window.EvaFW && window.EvaFW.config || {};
-    var url = config.gsapUrl || (pickerScript ? new URL('../../assets/vendor/gsap.min.js', pickerScript).href : '');
-    if (!url) { return Promise.reject(new Error('GSAP URL unavailable')); }
-    url = new URL(url, document.baseURI).href;
-    gsapPromise = new Promise(function (resolve, reject) {
-      var script = Array.from(document.scripts).find(function (item) { return item.src === url; });
-      var created = !script;
-      if (!script) { script = document.createElement('script'); script.src = url; script.async = true; }
-      script.addEventListener('load', function () { if (window.gsap) { resolve(window.gsap); } else { reject(new Error('GSAP unavailable')); } }, { once: true });
-      script.addEventListener('error', function () { if (created) { script.remove(); } reject(new Error('GSAP load failed')); }, { once: true });
-      if (created) { document.head.appendChild(script); }
-    }).catch(function (error) { gsapPromise = null; throw error; });
-    return gsapPromise;
-  }
-
   var FA_MAP = {
     star: 'ri-star-fill',
     heart: 'ri-heart-line',
@@ -156,7 +137,7 @@
           items.push({ value: value, label: labels[value] || Label_From_Icon(value) });
         }
         if (!items.length) { throw new Error('Remixicon list is empty'); }
-        REMIX_CACHE = items.sort(function (a, b) { return a.value.localeCompare(b.value); });
+        REMIX_CACHE = Object.freeze(items.sort(function (a, b) { return a.value.localeCompare(b.value); }));
         return REMIX_CACHE;
       })
       .catch(function (error) { REMIX_PROMISE = null; throw error; });
@@ -243,14 +224,16 @@
       clearable: { type: Boolean, default: true },
       showReset: { type: Boolean, default: true },
       allowInput: { type: Boolean, default: true },
-      searchable: { type: Boolean, default: true }
+      searchable: { type: Boolean, default: true },
+      pickerAnchor: { type: Function, default: null }
     },
-    emits: ['update:modelValue'],
+    emits: ['update:modelValue', 'picker-close'],
     // 功能：初始化组件响应式状态与对外数据。
     data: function () {
       return {
         open: false,
         query: '',
+        firstIconRow: 0,
         draft: '',
         remixItems: REMIX_CACHE || [],
         remixLoading: false,
@@ -292,9 +275,46 @@
       // 功能：处理 visible Items 相关逻辑。
       visibleItems: function () {
         var q = this.query.trim().toLowerCase();
+        if (!q) { return this.items; }
         return this.items.filter(function (item) {
-          return !q || item.value.toLowerCase().indexOf(q) !== -1 || item.label.toLowerCase().indexOf(q) !== -1;
+          return item.value.toLowerCase().indexOf(q) !== -1 || item.label.toLowerCase().indexOf(q) !== -1;
         });
+      },
+      gridGeometry: function () {
+        var compact = !!this.pickerAnchor;
+        var rowHeight = compact ? 32 : 36;
+        var maxHeight = compact ? 150 : 180;
+        var rowStep = rowHeight + ICON_GRID.gap;
+        return {
+          width: compact ? 248 : 268,
+          rowHeight: rowHeight,
+          maxHeight: maxHeight,
+          rowStep: rowStep,
+          visibleRows: Math.ceil(maxHeight / rowStep) + 1
+        };
+      },
+      gridLayoutStyle: function () {
+        var geometry = this.gridGeometry;
+        return {
+          '--eva-icon-columns': ICON_GRID.columns,
+          '--eva-icon-row-height': geometry.rowHeight + 'px',
+          '--eva-icon-grid-gap': ICON_GRID.gap + 'px',
+          '--eva-icon-grid-height': geometry.maxHeight + 'px'
+        };
+      },
+      // 保留整份列表的滚动高度，只挂载当前视口及相邻缓冲行。
+      gridWindow: function () {
+        var items = this.visibleItems;
+        var geometry = this.gridGeometry;
+        var rows = Math.ceil(items.length / ICON_GRID.columns);
+        var first = Math.min(this.firstIconRow, Math.max(0, rows - 1));
+        var start = Math.max(0, first - ICON_GRID.bufferRows);
+        var end = Math.min(rows, first + geometry.visibleRows + ICON_GRID.bufferRows);
+        return {
+          startIndex: start * ICON_GRID.columns,
+          items: items.slice(start * ICON_GRID.columns, end * ICON_GRID.columns),
+          style: { paddingBlockStart: start * geometry.rowStep + 'px', paddingBlockEnd: (rows - end) * geometry.rowStep + 'px' }
+        };
       },
       // 功能：处理 display Value 相关逻辑。
       displayValue: function () {
@@ -312,6 +332,7 @@
     watch: {
       open: function (value) {
         if (value) {
+          this.firstIconRow = 0;
           this.portalTarget = document.fullscreenElement || 'body';
           this.popoverTheme = Popover_Theme(this.$el);
           this.popoverPosition.ready = false;
@@ -323,13 +344,8 @@
         }
       },
       remixLoading: function () { this.schedulePopoverPosition(); },
-      visibleItems: function () {
-        if (this.open) { this.$nextTick(this.animateGrid); this.schedulePopoverPosition(); }
-      },
-      query: function () {
-        var grid = this.$refs.popover && this.$refs.popover.querySelector('.eva-icon-grid');
-        if (grid) { grid.scrollTop = 0; }
-      },
+      visibleItems: function () { this.schedulePopoverPosition(); },
+      query: 'resetIconScroll',
       modelValue: {
         immediate: true,
         // 功能：响应监听值变化并同步组件状态。
@@ -339,6 +355,7 @@
       },
       // 功能：处理 lib 相关逻辑。
       lib: function () {
+        this.resetIconScroll();
         this.draft = this.normalizeValue(this.modelValue || this.defaultValue || '');
         if (this.lib === 'remix') { this.ensureRemixItems(); }
         if (this.lib === 'svg') { this.scanSvgSymbols(); }
@@ -351,20 +368,28 @@
       window.addEventListener('eva:iconfont-loaded', this.onIconfontLoaded);
       if (this.lib === 'remix') { this.ensureRemixItems(); }
       this.scanSvgSymbols();
+      if (this.pickerAnchor) { this.toggle(); }
     },
     // 功能：组件销毁前清理事件、计时器或临时状态。
     beforeUnmount: function () {
       document.removeEventListener('fullscreenchange', this.close);
       this._disposed = true;
-      this.cancelPopover();
       this.releasePopoverPosition();
       this._popoverTrigger = null;
       document.removeEventListener('mousedown', this.onDocumentDown, true);
       window.removeEventListener('eva:iconfont-loaded', this.onIconfontLoaded);
     },
     methods: {
-      schedulePopoverPosition: function () {
+      resetIconScroll: function () {
+        this.firstIconRow = 0;
+        if (this.$refs.grid) { this.$refs.grid.scrollTop = 0; }
+      },
+      onIconGridScroll: function (event) {
+        this.firstIconRow = Math.max(0, Math.floor(event.currentTarget.scrollTop / this.gridGeometry.rowStep));
+      },
+      schedulePopoverPosition: function (event) {
         if (!this.open || this._disposed || this._positionFrame != null) { return; }
+        if (event && event.type === 'scroll' && event.target.nodeType && this.$refs.popover && this.$refs.popover.contains(event.target)) { return; }
         var self = this;
         this._positionFrame = window.requestAnimationFrame(function () {
           self._positionFrame = null;
@@ -379,97 +404,43 @@
       },
       positionPopover: function () {
         var panel = this.$refs.popover;
-        var control = this.$el && this.$el.querySelector('.eva-icon-control');
-        if (!this.open || this._disposed || !panel || !control) { return; }
+        if (!this.open || this._disposed || !panel) { return; }
+        var control = this.pickerAnchor ? this.pickerAnchor() : this.$el.querySelector('.eva-icon-control');
+        if (!control) { this.close(); return; }
         var anchor = control.getBoundingClientRect();
         if (!control.getClientRects().length || anchor.bottom < 0 || anchor.top > window.innerHeight) { this.close(); return; }
-        var width = Math.min(268, window.innerWidth - 24);
-        var grid = panel.querySelector('.eva-icon-grid');
+        var geometry = this.gridGeometry;
+        var width = Math.min(geometry.width, window.innerWidth - 24);
+        var grid = this.$refs.grid;
         // 恢复被短视口压缩的网格高度后再决定朝上还是朝下，避免反复定位时只会缩小。
         var height = panel.offsetHeight;
         if (grid) {
-          var limit = parseFloat(window.getComputedStyle(grid).maxHeight) || 180;
-          height += Math.max(0, Math.min(grid.scrollHeight, limit) - grid.clientHeight);
+          height += Math.max(0, Math.min(grid.scrollHeight, geometry.maxHeight) - grid.clientHeight);
         }
         var below = Math.max(0, window.innerHeight - anchor.bottom - 20);
         var above = Math.max(0, anchor.top - 20);
         var upwards = below < height && above > below;
         var available = upwards ? above : below;
+        var focusPicker = this.pickerAnchor && !this.popoverPosition.ready;
         this.popoverPosition = {
           left: Math.max(12, Math.min(anchor.left, window.innerWidth - width - 12)),
           top: upwards ? Math.max(12, anchor.top - 8 - Math.min(height, available)) : anchor.bottom + 8,
           width: width, maxHeight: available, ready: true
         };
+        if (focusPicker) {
+          this.$nextTick(function () {
+            var target = this.open && panel.querySelector('input[type="search"], .eva-icon-btn.is-primary');
+            if (target) { target.focus({ preventScroll: true }); }
+          });
+        }
       },
       closeAndFocus: function () {
         var trigger = this._popoverTrigger;
         this.close();
         this.$nextTick(function () { if (trigger && trigger.isConnected) { trigger.focus({ preventScroll: true }); } });
       },
-      reduceMotion: function () { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); },
-      clearMotion: function (el) {
-        if (!el) { return; }
-        ['opacity', 'visibility', 'transform'].forEach(function (property) { el.style.removeProperty(property); });
-      },
-      stopGridMotion: function () {
-        var self = this;
-        (this._gridTargets || []).forEach(function (el) { if (window.gsap) { window.gsap.killTweensOf(el); } self.clearMotion(el); });
-        this._gridTargets = [];
-      },
-      // Vue transition 负责显示与隐藏，GSAP 只处理动效，避免关闭时闪回或快速连点后残留透明状态。
-      cancelPopover: function () {
-        this._motionRun = (this._motionRun || 0) + 1;
-        this._popoverEntering = false;
-        this.stopGridMotion();
-        var el = this.$refs.popover;
-        if (el && window.gsap) { window.gsap.killTweensOf(el); }
-        this.clearMotion(el);
-      },
-      beforeEnterPopover: function (el) {
-        this.cancelPopover();
-        this._popoverEntering = true;
-        if (!this.reduceMotion()) { el.style.opacity = '0'; el.style.transform = 'translateY(-8px) scale(0.96)'; }
-      },
-      enterPopover: function (el, done) {
-        var self = this, run = this._motionRun;
-        if (this.reduceMotion()) { this._popoverEntering = false; this.clearMotion(el); done(); return; }
-        Ensure_Gsap().then(function (gsap) {
-          if (self._disposed || !self.open || run !== self._motionRun) { return; }
-          gsap.fromTo(el, { autoAlpha: 0, y: -8, scale: 0.96 }, {
-            autoAlpha: 1, y: 0, scale: 1, duration: 0.24, ease: 'power3.out',
-            clearProps: 'opacity,visibility,transform',
-            onComplete: function () { self._popoverEntering = false; done(); self.animateGrid(); }
-          });
-        }).catch(function () {
-          if (self._disposed || run !== self._motionRun) { return; }
-          self._popoverEntering = false; self.clearMotion(el); done();
-        });
-      },
-      leavePopover: function (el, done) {
-        // 从当前帧收起；取消尚未完成的入场与图标交错动画。
-        this._motionRun = (this._motionRun || 0) + 1;
-        this._popoverEntering = false;
-        this.stopGridMotion();
-        if (window.gsap) { window.gsap.killTweensOf(el); }
-        if (!window.gsap || this.reduceMotion()) { this.clearMotion(el); done(); return; }
-        window.gsap.to(el, { autoAlpha: 0, y: -6, scale: 0.975, duration: 0.15, ease: 'power2.in', onComplete: done });
-      },
-      afterLeavePopover: function (el) { this.clearMotion(el); },
-      // 图标或搜索更新时仅动画当前可见区域，避免全量图标库产生大量 tween。
-      animateGrid: function () {
-        if (!this.open || this._disposed || this._popoverEntering || !window.gsap || this.reduceMotion()) { return; }
-        var grid = this.$refs.popover && this.$refs.popover.querySelector('.eva-icon-grid');
-        if (!grid) { return; }
-        this.stopGridMotion();
-        var top = grid.scrollTop, bottom = top + grid.clientHeight;
-        this._gridTargets = Array.from(grid.querySelectorAll('button')).filter(function (button) {
-          return button.offsetTop + button.offsetHeight > top && button.offsetTop < bottom;
-        }).slice(0, 36);
-        if (!this._gridTargets.length) { return; }
-        // 从上方进入，避免末行向下位移短暂撑大 scrollHeight，产生闪现的滚动条。
-        window.gsap.fromTo(this._gridTargets, { opacity: 0, y: -5, scale: 0.94 }, {
-          opacity: 1, y: 0, scale: 1, duration: 0.18, stagger: { amount: 0.1 }, ease: 'power2.out', clearProps: 'opacity,transform'
-        });
+      afterLeavePopover: function () {
+        if (this.pickerAnchor && !this.open) { this.$emit('picker-close'); }
       },
       // 功能：归一化 normalize Value 数据结构。
       normalizeValue: function (value) {
@@ -603,23 +574,25 @@
     },
     template: [
       '<div class="eva-icon-picker" :class="{ \'is-open\': open, \'is-disabled\': disabled, \'is-readonly\': readonly }">',
-      '  <div class="eva-icon-control">',
+      '  <div v-if="!pickerAnchor" class="eva-icon-control">',
       '    <button type="button" class="eva-icon-preview" :disabled="disabled || readonly" aria-label="预览并选择图标" @click="toggle"><eva-symbol-icon v-if="isSymbol(displayValue || defaultValue || draft)" :href="symbolHref(displayValue || defaultValue || draft)"></eva-symbol-icon><i v-else :class="previewClass"></i></button>',
       '    <input class="eva-icon-input" :placeholder="placeholder || \'请选择一个图标\'" :value="displayValue" :disabled="disabled" :readonly="readonly || !allowInput" @change="commitInput" @keydown.enter.prevent="$event.target.blur()">',
       '    <button type="button" class="eva-icon-open" :class="{ \'is-active\': open }" :disabled="disabled || readonly" @click="toggle" aria-label="选择图标"><i class="ri-grid-line"></i></button>',
       '    <button v-if="showReset" type="button" class="eva-icon-reset" :disabled="disabled || readonly" @click="reset" aria-label="恢复默认"><i class="ri-restart-line"></i></button>',
       '  </div>',
       '  <teleport :to="portalTarget">',
-      '  <transition :css="false" @before-enter="beforeEnterPopover" @enter="enterPopover" @leave="leavePopover" @after-leave="afterLeavePopover" @enter-cancelled="cancelPopover" @leave-cancelled="cancelPopover">',
-      '  <div v-show="open" ref="popover" class="eva-icon-popover is-portal" :style="popoverStyle" @keydown.esc.stop.prevent="closeAndFocus">',
+      '  <transition name="eva-icon-popover-motion" @after-leave="afterLeavePopover">',
+      '  <div v-if="open" ref="popover" class="eva-icon-popover is-portal" :class="{ \'is-compact\': !!pickerAnchor }" :style="popoverStyle" @keydown.esc.stop.prevent="closeAndFocus">',
       '    <div v-if="searchable" class="eva-icon-search"><i class="ri-search-line"></i><input v-model="query" type="search" placeholder="搜索图标..."></div>',
       '    <div v-if="remixLoading" class="eva-icon-loading">正在加载 Remixicon 全量图标...</div>',
       '    <div v-else-if="lib === \'remix\' && remixError" class="eva-icon-loading" role="status">{{ remixError }} <button type="button" class="eva-icon-btn" @click="ensureRemixItems">重试</button></div>',
-      '    <div class="eva-icon-grid">',
-      '      <button v-for="item in visibleItems" :key="item.value" type="button" :class="{ \'is-selected\': draft === item.value }" :title="item.value" @click="setDraft(item)">',
-      '        <eva-symbol-icon v-if="isSymbol(item.value)" :href="symbolHref(item.value)"></eva-symbol-icon><i v-else :class="iconClass(item.value)"></i>',
-      '      </button>',
-      '      <div v-if="!visibleItems.length" class="eva-icon-empty">{{ lib === \'svg\' ? \'未发现 SVG symbol，请先加载阿里 iconfont.js\' : \'没有匹配的图标\' }}</div>',
+      '    <div ref="grid" class="eva-icon-grid" :style="gridLayoutStyle" tabindex="0" role="group" aria-label="图标列表" @scroll.passive="onIconGridScroll">',
+      '      <div v-if="visibleItems.length" class="eva-icon-grid-window" :style="gridWindow.style">',
+      '        <button v-for="(item, index) in gridWindow.items" :key="(gridWindow.startIndex + index) + \':\' + item.value" type="button" :class="{ \'is-selected\': draft === item.value }" :title="item.value" @click="setDraft(item)">',
+      '          <eva-symbol-icon v-if="isSymbol(item.value)" :href="symbolHref(item.value)"></eva-symbol-icon><i v-else :class="iconClass(item.value)"></i>',
+      '        </button>',
+      '      </div>',
+      '      <div v-else class="eva-icon-empty">{{ lib === \'svg\' ? \'未发现 SVG symbol，请先加载阿里 iconfont.js\' : \'没有匹配的图标\' }}</div>',
       '    </div>',
       '    <div class="eva-icon-actions">',
       '      <button v-if="clearable" type="button" class="eva-icon-btn" @click="clear">清除</button>',

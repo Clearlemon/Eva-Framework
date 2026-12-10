@@ -12,7 +12,8 @@
           this.stopFloatingPanel();
           return;
         }
-        var doc = this.$refs.trigger ? this.$refs.trigger.ownerDocument : document;
+        var trigger = this.floatingTrigger();
+        var doc = trigger ? trigger.ownerDocument : document;
         this.floatingTarget = doc.fullscreenElement || (doc === document ? 'body' : doc.body);
         this.$nextTick(this.startFloatingPanel);
       }
@@ -21,6 +22,8 @@
       this.stopFloatingPanel();
     },
     methods: {
+      floatingTrigger: function () { return this.$refs.trigger; },
+      floatingFocus: function () { return this.$refs.search; },
       containsFloatingTarget: function (target) {
         return !!((this.$el && this.$el.contains(target)) ||
           (this.$refs.floating && this.$refs.floating.contains(target)));
@@ -38,9 +41,10 @@
       },
       startFloatingPanel: function () {
         this.stopFloatingPanel();
-        if (!this.open || !this.$refs.trigger || !this.$refs.floating) return;
+        var trigger = this.floatingTrigger();
+        if (!this.open || !trigger || !this.$refs.floating) return;
         // 区块画布可以在 iframe 中，浮层和触发器使用同一个文档坐标系。
-        var doc = this.$refs.trigger.ownerDocument;
+        var doc = trigger.ownerDocument;
         var view = doc.defaultView;
         if (!view) return;
         this._floatingDocument = doc;
@@ -65,14 +69,15 @@
         }
         if (view.ResizeObserver) {
           this._floatingObserver = new view.ResizeObserver(this.scheduleFloatingPanel);
-          this._floatingObserver.observe(this.$refs.trigger);
+          this._floatingObserver.observe(trigger);
           this._floatingObserver.observe(this.$refs.floating);
         }
         this.placeFloatingPanel();
         // Teleport 和可见位置提交后再聚焦，隐藏状态下 focus() 不会生效。
         var self = this;
         this.$nextTick(function () {
-          if (self._floatingActive && self.$refs.search) self.$refs.search.focus({ preventScroll: true });
+          var target = self._floatingActive && self.floatingFocus();
+          if (target) { target.focus({ preventScroll: true }); }
         });
       },
       scheduleFloatingPanel: function () {
@@ -87,7 +92,7 @@
         if (!this.open || !this._floatingActive) return;
         var doc = this._floatingDocument;
         var view = this._floatingView;
-        var trigger = this.$refs.trigger;
+        var trigger = this.floatingTrigger();
         if (!trigger || !trigger.isConnected || !trigger.getClientRects().length) {
           this.close();
           return;

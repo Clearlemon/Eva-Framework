@@ -15,6 +15,7 @@
       runtime.menuDrag,
       runtime.menuPanels,
       runtime.menuResources,
+      runtime.layout,
       runtime.modules,
       runtime.drag,
       runtime.fields

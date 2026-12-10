@@ -13,8 +13,8 @@
 (function () {
   window.EvaFields = window.EvaFields || {};
   window.EvaFields.icon = {
-    props: ['field', 'modelValue'],
-    emits: ['update:modelValue'],
+    props: ['field', 'modelValue', 'pickerAnchor'],
+    emits: ['update:modelValue', 'picker-close'],
     template:
       '<eva-icon-picker :model-value="modelValue"' +
       ' :library="field.library || field.set || \'remix\'"' +
@@ -26,6 +26,7 @@
       ' :show-reset="field.show_reset !== false"' +
       ' :allow-input="field.allow_input !== false"' +
       ' :searchable="field.searchable !== false"' +
+      ' :picker-anchor="pickerAnchor" @picker-close="$emit(\'picker-close\')"' +
       ' @update:model-value="$emit(\'update:modelValue\', $event)"></eva-icon-picker>'
   };
 })();

@@ -181,7 +181,7 @@ if (! class_exists('Eva')) {
          * 注册 Builder 模块（后端渲染版）。
          *
          * @param string $type 模块类型标识。
-         * @param array  $args label/icon/group/fields/render(callable)。
+         * @param array  $args label/icon/group/fields/toolbar_fields/toolbar_fields_enabled/render(callable)。
          * @return void
          */
         public static function createBuilderModule($type, $args = [])
@@ -550,6 +550,17 @@ if (! class_exists('Eva')) {
                 ];
                 if (isset($module['preview']) && is_string($module['preview'])) {
                     $out[$type]['preview'] = $module['preview'];
+                }
+                if (isset($module['toolbar_fields']) && is_array($module['toolbar_fields'])) {
+                    $out[$type]['toolbar_fields'] = array_values(array_filter($module['toolbar_fields'], 'is_string'));
+                    $out[$type]['toolbar_fields_enabled'] = (bool) ($module['toolbar_fields_enabled'] ?? true);
+                }
+                if (($module['show_in_library'] ?? true) === false) {
+                    $out[$type]['show_in_library'] = false;
+                }
+                $layout = \Eva\Framework\Builder\Layout::definition($type);
+                if ($layout) {
+                    $out[$type]['layout'] = $layout;
                 }
             }
             return $out;
@@ -1759,11 +1770,15 @@ if (! class_exists('Eva')) {
                 if (! is_array($item) || empty($item['type'])) {
                     continue;
                 }
-                $out[] = [
+                $normalized = [
                     'uid'    => isset($item['uid']) ? sanitize_key((string) $item['uid']) : '',
                     'type'   => sanitize_key((string) $item['type']),
                     'values' => isset($item['values']) && is_array($item['values']) ? $item['values'] : [],
                 ];
+                if (isset($item['toolbar_fields_enabled'])) {
+                    $normalized['toolbar_fields_enabled'] = (bool) $item['toolbar_fields_enabled'];
+                }
+                $out[] = $normalized;
             }
             return $out;
         }
@@ -1811,13 +1826,14 @@ if (! class_exists('Eva')) {
             $type = isset($item['type']) ? sanitize_key((string) $item['type']) : '';
 
             return '<div class="eva-builder-preview-module" data-eva-builder-module="' . esc_attr($uid) . '" data-eva-builder-type="' . esc_attr($type) . '">'
+                . '<div class="eva-builder-preview-toolbar" role="group" aria-label="组件操作">'
                 . '<button type="button" class="eva-builder-preview-drag-handle" data-eva-builder-drag-handle aria-label="拖动组件到其他插槽" title="拖动组件到其他插槽（Esc 取消）">⠿</button>'
-                . '<div class="eva-builder-preview-tools" role="group" aria-label="组件操作">'
-                . '<button type="button" data-eva-builder-action="up">上移</button>'
-                . '<button type="button" data-eva-builder-action="down">下移</button>'
-                . '<button type="button" data-eva-builder-action="duplicate">复制</button>'
-                . '<button type="button" data-eva-builder-action="remove">删除</button>'
-                . '</div>'
+                . '<div class="eva-builder-preview-tools">'
+                . '<button type="button" data-eva-builder-action="up" aria-label="上移" title="上移"></button>'
+                . '<button type="button" data-eva-builder-action="down" aria-label="下移" title="下移"></button>'
+                . '<button type="button" data-eva-builder-action="duplicate" aria-label="复制" title="复制"></button>'
+                . '<button type="button" data-eva-builder-action="remove" aria-label="删除" title="删除"></button>'
+                . '</div></div>'
                 . $html
                 . '</div>';
         }
@@ -1837,9 +1853,25 @@ if (! class_exists('Eva')) {
             }
 
             $builder = self::normalize_builder_value($value, 'main');
-            $items = isset($builder['slots'][$slot]) ? $builder['slots'][$slot] : [];
+            $keep_empty_areas = $interactive || (self::is_builder_preview() && ($_GET['eva_builder_mode'] ?? '') !== 'preview');
+            return self::render_builder_slot_items($builder['slots'], $slot, $interactive, 0, $keep_empty_areas);
+        }
+
+        /** 在同一份布局值中取当前区域及其分栏内容。 */
+        private static function render_builder_slot_items($slots, $slot, $interactive, $depth, $keep_empty_areas)
+        {
             $html = '';
-            foreach ($items as $item) {
+            foreach ($slots[$slot] ?? [] as $item) {
+                $layout = \Eva\Framework\Builder\Layout::definition($item['type']);
+                if ($layout) {
+                    if ($depth >= \Eva\Framework\Builder\Layout::MAX_DEPTH) {
+                        continue;
+                    }
+                    $item['_eva_keep_empty_layout_areas'] = $keep_empty_areas;
+                    foreach (\Eva\Framework\Builder\Layout::area_ids($item, $layout) as $area) {
+                        $item['_eva_layout_content'][$area] = self::render_builder_slot_items($slots, $area, $interactive, $depth + 1, $keep_empty_areas);
+                    }
+                }
                 $html .= $interactive ? self::render_builder_preview_module($item) : self::render_builder_module($item);
             }
             return $html;
@@ -2061,9 +2093,23 @@ if (! class_exists('Eva')) {
             }
 
             $builder = self::normalize_builder_value($value, 'main');
+            $child_slots = [];
+            foreach ($builder['slots'] as $items) {
+                foreach ($items as $item) {
+                    $layout = \Eva\Framework\Builder\Layout::definition($item['type']);
+                    if ($layout) {
+                        foreach (\Eva\Framework\Builder\Layout::area_ids($item, $layout) as $area) {
+                            $child_slots[$area] = true;
+                        }
+                    }
+                }
+            }
             $slots = [];
-            foreach (array_keys(isset($builder['slots']) ? $builder['slots'] : []) as $slot) {
-                $slots[$slot] = self::render_builder_slot_value($builder, $slot, true);
+            $keep_empty_areas = ($input['preview_mode'] ?? 'edit') !== 'preview';
+            foreach (array_keys($builder['slots']) as $slot) {
+                if (!isset($child_slots[$slot])) {
+                    $slots[$slot] = self::render_builder_slot_items($builder['slots'], $slot, true, 0, $keep_empty_areas);
+                }
             }
 
             $option_id = isset($input['option_id']) && is_scalar($input['option_id']) ? sanitize_key(wp_unslash($input['option_id'])) : '';
@@ -2706,7 +2752,7 @@ if (! class_exists('Eva')) {
                 'builder' => [
                     'runtime', 'state', 'history', 'motion', 'shell', 'preview',
                     'widgets', 'menu-data', 'menu-actions', 'menu-items', 'menu-drag',
-                    'menu-panels', 'menu-resources', 'modules', 'drag', 'fields', 'template',
+                    'menu-panels', 'menu-resources', 'layout', 'modules', 'drag', 'fields', 'template',
                 ],
                 'app' => [
                     'iconfont', 'appearance', 'guide-content', 'guide-navigation', 'field-dependencies',

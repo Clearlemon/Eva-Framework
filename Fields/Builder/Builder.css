@@ -49,6 +49,91 @@
   font-size: 17px;
 }
 
+.eva-pb-quick-visibility {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  color: var(--eva-text-sub);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.eva-pb-quick-anchor {
+  position: fixed;
+  pointer-events: none;
+}
+
+.eva-pb-quick-panel {
+  position: fixed;
+  z-index: 2147483490;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--eva-border);
+  border-radius: var(--eva-radius-lg);
+  background: var(--eva-surface);
+  box-shadow: var(--eva-shadow-menu);
+  pointer-events: auto;
+}
+
+.eva-pb-quick-panel .eva-pb-field {
+  gap: 4px;
+}
+
+.eva-pb-quick-panel .eva-spinner {
+  height: 28px;
+}
+
+.eva-pb-quick-panel .eva-spin-value input[type="number"] {
+  min-height: 0;
+  appearance: textfield;
+}
+
+.eva-pb-quick-panel .eva-spin-value input[type="number"]::-webkit-inner-spin-button,
+.eva-pb-quick-panel .eva-spin-value input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.eva-pb-quick-options {
+  display: grid;
+  gap: 2px;
+}
+
+.eva-pb-quick-options button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--eva-radius);
+  background: transparent;
+  color: var(--eva-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.eva-pb-quick-options button:is(:hover, :focus-visible) {
+  background: var(--eva-primary-050);
+  color: var(--eva-primary-600);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .eva-pb-component-entry {
+    animation: eva-pb-component-enter 190ms cubic-bezier(.2, .7, .3, 1);
+  }
+}
+
+@keyframes eva-pb-component-enter {
+  from {
+    opacity: .5;
+    translate: 0 4px;
+  }
+}
+
 .eva-pb-modules,
 .eva-pb-fields {
   min-height: 0;
@@ -329,8 +414,8 @@
   }
 }
 
-/* 构建器右侧设置控件统一采用无边框外观，保留背景层次与焦点反馈。 */
-.eva-pb-right .eva-pb-fields .eva-spinner,
+/* 构建器设置控件共用侧栏的字段外观。 */
+:is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) .eva-spinner,
 .eva-pb-right .eva-pb-fields .eva-button-set,
 .eva-pb-right .eva-pb-fields .eva-text-input-wrap,
 .eva-pb-right .eva-pb-fields .eva-common-input,
@@ -343,17 +428,17 @@
   box-shadow: none;
 }
 
-.eva-pb-right .eva-pb-fields .eva-spinner {
+:is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) .eva-spinner {
   background: var(--eva-soft);
 }
 
-.eva-pb-right .eva-pb-fields .eva-spinner>button,
-.eva-pb-right .eva-pb-fields .eva-spin-value,
+:is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) .eva-spinner>button,
+:is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) .eva-spin-value,
 .eva-pb-right .eva-pb-fields .eva-button-set button {
   border: 0;
 }
 
-.eva-pb-right .eva-pb-fields .eva-spinner>button {
+:is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) .eva-spinner>button {
   background: transparent;
 }
 
@@ -754,6 +839,7 @@
   font-size: 15px;
 }
 
+.eva-pb-role-panel .eva-select-menu,
 .eva-pb-opacity-panel .eva-select-menu {
   max-height: none;
 }
@@ -766,9 +852,302 @@
   white-space: nowrap;
 }
 
+.eva-pb-layout-slot-panel .eva-select-check,
+.eva-pb-role-panel .eva-select-check,
 .eva-pb-opacity-panel .eva-select-check {
   order: 1;
   margin-inline-start: auto;
+}
+
+.eva-pb-layout-picker {
+  position: relative;
+  flex: none;
+}
+
+.eva-pb-layout-trigger {
+  position: relative;
+  z-index: 42;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--eva-border);
+  border-radius: var(--eva-radius);
+  background: var(--eva-surface);
+  color: var(--eva-text-sub);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.eva-pb-layout-picker .eva-pb-page-backdrop {
+  min-height: 100vh;
+}
+
+.eva-pb-layout-popover {
+  position: absolute;
+  z-index: 41;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-end: 0;
+  box-sizing: border-box;
+  display: grid;
+  width: min(330px, calc(100vw - 24px));
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--eva-border);
+  border-radius: var(--eva-radius-lg);
+  background: var(--eva-surface);
+  box-shadow: var(--eva-shadow-menu);
+  transform-origin: top right;
+}
+
+.eva-pb-layout-popover-enter-active {
+  transition: opacity .16s ease-out, transform var(--eva-ease);
+}
+
+.eva-pb-layout-popover-leave-active {
+  transition: opacity .14s ease-in, transform .16s ease-in;
+  pointer-events: none;
+}
+
+.eva-pb-layout-popover-enter-from,
+.eva-pb-layout-popover-leave-to {
+  opacity: 0;
+  transform: translateY(-5px) scale(.98);
+}
+
+.eva-pb-layout-directions {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--eva-radius);
+  background: var(--eva-soft);
+}
+
+.eva-pb-layout-directions::before {
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-start: 3px;
+  box-sizing: border-box;
+  inline-size: calc((100% - 9px) / 2);
+  border: 1px solid color-mix(in srgb, var(--eva-primary) 42%, var(--eva-surface));
+  border-radius: var(--eva-radius);
+  background: var(--eva-primary-050, var(--eva-soft));
+  pointer-events: none;
+  transition: inset-inline-start var(--eva-ease);
+  content: "";
+}
+
+.eva-pb-layout-directions:has(button:last-child[aria-pressed="true"])::before {
+  inset-inline-start: calc(50% + 1.5px);
+}
+
+.eva-pb-layout-directions button,
+.eva-pb-layout-choices button {
+  border: 1px solid transparent;
+  border-radius: var(--eva-radius);
+  color: var(--eva-text-sub);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.eva-pb-layout-directions button {
+  position: relative;
+  padding: 3px 6px;
+  background: transparent;
+  transition: color var(--eva-ease);
+}
+
+.eva-pb-layout-directions [aria-pressed="true"] {
+  color: var(--eva-primary-600, var(--eva-primary));
+}
+
+.eva-pb-layout-preset-list {
+  position: relative;
+  --eva-layout-slide: -8px;
+}
+
+.eva-pb-layout-preset-list.is-column {
+  --eva-layout-slide: 8px;
+}
+
+.eva-pb-layout-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.eva-pb-layout-grid-enter-active,
+.eva-pb-layout-grid-leave-active {
+  transition: opacity .16s ease, transform var(--eva-ease);
+}
+
+.eva-pb-layout-grid-leave-active {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.eva-pb-layout-grid-enter-from {
+  opacity: 0;
+  transform: translateX(var(--eva-layout-slide));
+}
+
+.eva-pb-layout-grid-leave-to {
+  opacity: 0;
+  transform: translateX(calc(0px - var(--eva-layout-slide)));
+}
+
+.eva-pb-layout-choices button {
+  display: grid;
+  min-height: 57px;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-color: var(--eva-border);
+  background: var(--eva-surface);
+}
+
+.eva-pb-layout-trigger.is-active,
+.eva-pb-layout-trigger:not(:disabled):hover,
+.eva-pb-layout-choices button:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--eva-primary) 42%, var(--eva-surface));
+  background: var(--eva-primary-050, var(--eva-soft));
+  color: var(--eva-primary-600, var(--eva-primary));
+}
+
+.eva-pb-layout-picker button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.eva-pb-layout-mini {
+  display: grid;
+  width: 38px;
+  height: 23px;
+  grid-template-columns: var(--eva-layout-tracks);
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--eva-border);
+  border-radius: 4px;
+}
+
+.eva-pb-layout-mini.is-column {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--eva-layout-tracks);
+}
+
+.eva-pb-layout-mini > span {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--eva-primary) 18%, var(--eva-soft));
+}
+
+.eva-pb-layout-mini.is-tabs {
+  grid-template-rows: 4px 1fr;
+}
+
+.eva-pb-layout-mini.is-tabs::after {
+  grid-column: 1 / -1;
+  border-radius: 2px;
+  background: var(--eva-soft);
+  content: "";
+}
+
+.eva-pb-layout-popover > small {
+  color: var(--eva-text-mute);
+  font-size: 11px;
+}
+
+@media (max-width: 680px) {
+  .eva-pb-layout-picker {
+    position: static;
+  }
+
+  .eva-pb-layout-popover {
+    inset-inline: 12px auto;
+    transform-origin: top left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eva-pb-layout-popover-enter-active,
+  .eva-pb-layout-popover-leave-active,
+  .eva-pb-layout-grid-enter-active,
+  .eva-pb-layout-grid-leave-active,
+  .eva-pb-layout-directions::before,
+  .eva-pb-layout-directions button {
+    transition: none;
+  }
+}
+
+/* 画布和前台共用的布局。 */
+.eva-builder-layout {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  align-items: start;
+  grid-template-columns: var(--eva-layout-tracks);
+}
+
+.eva-builder-layout--column {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--eva-layout-tracks);
+}
+
+.eva-builder-layout-area {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eva-builder-layout--tabs {
+  gap: 8px;
+}
+
+.eva-builder-layout-tab-choice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.eva-builder-layout-tab-label {
+  grid-row: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--eva-border, #e4e6ec);
+  border-radius: 6px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.eva-builder-layout-tab-choice:checked + .eva-builder-layout-tab-label {
+  border-color: var(--eva-primary, currentColor);
+  color: var(--eva-primary, inherit);
+}
+
+.eva-builder-layout-tab-choice:focus-visible + .eva-builder-layout-tab-label {
+  outline: 2px solid var(--eva-primary, currentColor);
+  outline-offset: 2px;
+}
+
+.eva-builder-layout--tabs > .eva-builder-layout-area {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.eva-builder-layout-tab-choice:not(:checked) + .eva-builder-layout-tab-label + .eva-builder-layout-area {
+  display: none !important;
+}
+
+@media (max-width: 540px) {
+  .eva-builder-layout--row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .eva-pb-sr-only {
@@ -1644,6 +2023,11 @@ body.eva-pb-resizing * {
   transition: border-color var(--eva-ease), background-color var(--eva-ease), color var(--eva-ease);
 }
 
+/* 补偿布局图标字形偏高，让它与标题文字视觉居中。 */
+.eva-pb-slot-heading > i:first-child {
+  translate: 0 1px;
+}
+
 .eva-pb-slot-heading:hover {
   border-color: color-mix(in srgb, var(--eva-primary) 35%, var(--eva-surface));
   color: var(--eva-primary-600);
@@ -1666,6 +2050,7 @@ body.eva-pb-resizing * {
 
 .eva-pb-slot-group {
   --eva-pb-slot-motion: 250ms cubic-bezier(.24, .68, .28, 1);
+  margin-inline-start: calc(var(--eva-layout-depth, 0) * 8px);
 }
 
 .eva-pb-slot-panel {
@@ -1722,7 +2107,7 @@ body.eva-pb-resizing * {
 .eva-pb-slot-item {
   position: relative;
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) 30px;
+  grid-template-columns: 22px minmax(0, 1fr) auto 30px;
   gap: 6px;
 }
 
@@ -1774,6 +2159,40 @@ body.eva-pb-resizing * {
 
 .eva-pb-slot-item .eva-pb-tree-row { text-align: start; }
 .eva-pb-slot-item .eva-pb-tree-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.eva-pb-slot-move {
+  display: flex;
+  min-block-size: 30px;
+  overflow: hidden;
+  border: 1px solid var(--eva-border);
+  border-radius: 7px;
+  background: var(--eva-surface);
+}
+
+.eva-pb-slot-move button {
+  display: grid;
+  inline-size: 24px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--eva-text-sub);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.eva-pb-slot-move button + button {
+  border-inline-start: 1px solid var(--eva-border);
+}
+
+.eva-pb-slot-move button:enabled:hover {
+  background: var(--eva-soft);
+  color: var(--eva-primary);
+}
+
+.eva-pb-slot-move button:disabled { cursor: default; }
+.eva-pb-slot-move button:disabled i { opacity: .4; }
 
 .eva-pb-slot-remove {
   display: grid;

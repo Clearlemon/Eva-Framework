@@ -16,8 +16,8 @@
 
   window.EvaFields.link = {
     mixins: [window.EvaFloatingPanel],
-    props: ['field', 'modelValue'],
-    emits: ['update:modelValue'],
+    props: ['field', 'modelValue', 'pickerAnchor'],
+    emits: ['update:modelValue', 'picker-close'],
 
     data: function () {
       return {
@@ -123,12 +123,19 @@
         this.internalType = this.value.resource_type;
         this.internalTab = this.value.resource_type;
       }
+      if (this.pickerAnchor && this.internalEnabled && !this.field.disabled && !this.field.readonly) {
+        this.openInternalPicker();
+      }
     },
     beforeUnmount: function () {
       document.removeEventListener('mousedown', this.outsidePicker);
     },
     methods: {
-      floatingWidth: function () { return 390; },
+      floatingTrigger: function () { return this.pickerAnchor ? this.pickerAnchor() : this.$refs.trigger; },
+      floatingFocus: function () {
+        return this.pickerAnchor && this.$refs.floating && this.$refs.floating.querySelector('nav button.is-active');
+      },
+      floatingWidth: function () { return this.pickerAnchor ? 296 : 390; },
       close: function () { this.closeInternalPicker(); },
       outsidePicker: function (event) {
         if (!this.internalOpen || this.containsFloatingTarget(event.target)) return;
@@ -235,6 +242,7 @@
     },
     template: [
       "<div class=\"eva-link-field\" :class=\"{'is-disabled':field.disabled}\">",
+      "<template v-if=\"!pickerAnchor\">",
       "<div v-if=\"internalEnabled\" class=\"eva-link-internal\">",
       "<button ref=\"trigger\" type=\"button\" class=\"eva-link-internal-trigger\" :disabled=\"field.disabled\" @click=\"openInternalPicker($event)\">",
       "<i class=\"ri-links-line\">",
@@ -292,9 +300,10 @@
       "<i :class=\"copied?'ri-check-line':'ri-file-copy-line'\">",
       "</i>{{copied?'已复制':'复制链接'}}</button>",
       "</div>",
+      "</template>",
       "<teleport :to=\"floatingTarget\">",
-      "<transition v-bind=\"field.motion || { css: false }\">",
-      "<div v-if=\"internalOpen\" ref=\"floating\" class=\"eva-floating-panel eva-link-floating\" :style=\"floatingStyle\">",
+      "<transition v-bind=\"field.motion || { css: false }\" @after-leave=\"pickerAnchor && $emit('picker-close')\">",
+      "<div v-if=\"internalOpen\" ref=\"floating\" class=\"eva-floating-panel eva-link-floating\" :class=\"{'is-compact': !!pickerAnchor}\" :style=\"floatingStyle\">",
       "<div class=\"eva-link-picker\">",
       "<header>",
       "<strong>选择链接目标</strong>",
@@ -303,7 +312,7 @@
       "</i>",
       "</button>",
       "</header>",
-      "<p>选择站内内容，或填写自定义地址</p>",
+      "<p v-if=\"!pickerAnchor\">选择站内内容，或填写自定义地址</p>",
       "<nav>",
       "<button v-for=\"tab in internalTabs\" :key=\"tab.value\" type=\"button\" :class=\"{'is-active':internalTab===tab.value}\" @click=\"switchInternalTab(tab.value)\">",
       "<i :class=\"tab.value==='custom'?'ri-link':tab.value==='category'?'ri-price-tag-3-line':tab.value==='post_tag'?'ri-price-tag-line':'ri-file-text-line'\">",

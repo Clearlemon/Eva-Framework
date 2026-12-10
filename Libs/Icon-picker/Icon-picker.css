@@ -1,5 +1,6 @@
 /* Eva UI 库 · eva-icon-picker 样式，遵循 5px 圆角、--eva-* 令牌、暗色自适配。 */
 .eva-icon-picker {
+  --eva-icon-control-height: 26px;
   position: relative;
   width: 100%;
   max-width: 560px;
@@ -56,7 +57,7 @@
   flex: 1 1 0;
   width: 0;
   min-width: 0;
-  height: 26px;
+  height: var(--eva-icon-control-height);
   padding: 0 9px;
   border: 1px solid var(--eva-border);
   border-radius: var(--eva-radius);
@@ -143,42 +144,79 @@
 .eva-icon-popover.is-portal .eva-icon-actions { flex-shrink: 0; }
 .eva-icon-popover.is-portal .eva-icon-grid { flex: 1 1 auto; min-height: 0; }
 
+.eva-icon-popover.is-compact {
+  padding: 8px;
+  box-shadow: var(--eva-shadow-menu);
+}
+
+.eva-icon-popover.is-compact .eva-icon-search { margin-bottom: 8px; }
+.eva-icon-popover.is-compact .eva-icon-actions { margin-top: 8px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .eva-icon-popover-motion-enter-active,
+  .eva-icon-popover-motion-leave-active {
+    transition: opacity .15s ease, transform .18s cubic-bezier(.2, .7, .3, 1);
+  }
+
+  .eva-icon-popover-motion-enter-from,
+  .eva-icon-popover-motion-leave-to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
 .eva-icon-search {
   margin-bottom: 10px;
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 34px;
-  padding: 0 10px;
+  height: var(--eva-icon-control-height, 26px);
+  padding: 0 8px;
   border: 1px solid var(--eva-border);
   border-radius: var(--eva-radius);
   background: var(--eva-soft);
   color: var(--eva-text-mute);
 }
 
-.eva-icon-search input {
+.eva-icon-popover .eva-icon-search input[type="search"],
+.eva-icon-popover .eva-icon-search input[type="search"]:focus {
+  box-sizing: border-box;
   min-width: 0;
+  min-height: 0;
   width: 100%;
+  height: 100%;
+  margin: 0;
   padding: 0;
   border: 0;
   outline: 0;
   background: transparent;
+  box-shadow: none;
   color: var(--eva-text);
   font: inherit;
   font-size: 12.5px;
 }
 
+.eva-icon-search:focus-within {
+  border-color: var(--eva-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--eva-primary) 16%, transparent);
+}
+
 .eva-icon-grid {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-  max-height: 180px;
+  max-height: var(--eva-icon-grid-height, 180px);
   overflow-x: hidden;
   overflow-y: auto;
   padding: 2px;
   overscroll-behavior-y: contain;
+  overflow-anchor: none;
   scrollbar-width: none;
+}
+
+.eva-icon-grid-window {
+  display: grid;
+  grid-template-columns: repeat(var(--eva-icon-columns, 6), minmax(0, 1fr));
+  grid-auto-rows: var(--eva-icon-row-height, 36px);
+  gap: var(--eva-icon-grid-gap, 6px);
 }
 
 .eva-icon-grid::-webkit-scrollbar {
@@ -198,9 +236,8 @@
   display: grid;
   place-items: center;
   width: 100%;
+  height: 100%;
   min-width: 0;
-  aspect-ratio: 1 / 1;
-  min-height: 34px;
   border: 1px solid var(--eva-border);
   border-radius: var(--eva-radius);
   background: var(--eva-soft);
@@ -223,7 +260,6 @@
 }
 
 .eva-icon-empty {
-  grid-column: 1 / -1;
   padding: 24px 10px;
   color: var(--eva-text-mute);
   font-size: 12.5px;

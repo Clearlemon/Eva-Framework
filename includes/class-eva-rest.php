@@ -35,6 +35,7 @@ class Rest extends \WP_REST_Controller
             'eva_fw_render_builder_preview' => ['builder/preview', 'POST', ['Eva', 'request_render_builder_preview'], 'manage_options', [
                 'value' => $object + ['required' => true], 'structure_values' => $object,
                 'preview_role' => $text, 'option_id' => $text, 'field_id' => $text, 'page_id' => $text,
+                'preview_mode' => ['type' => 'string', 'enum' => ['edit', 'preview']],
             ]],
             'eva_fw_builder_widgets_get' => ['widgets', 'GET', [Builder\NativeWidgets::class, 'request_get'], 'edit_theme_options', []],
             'eva_fw_builder_widget_change' => ['widgets/assignment', 'POST', [Builder\WidgetEditor::class, 'request_change'], 'edit_theme_options', [

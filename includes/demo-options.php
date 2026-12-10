@@ -574,24 +574,8 @@ add_filter('option_' . $eva_demo_option_id, static function ($values) {
 // 手风琴各项能力在独立示例中展示。
 require __DIR__ . '/demo-accordion.php';
 
-\Eva::createSection($eva_demo_option_id, [
-    'id'     => 'field-builder',
-    'title'  => '页面构建器',
-    'icon'   => 'ri-layout-masonry-line',
-    'fields' => [
-        ['id' => 'page_blocks', 'type' => 'builder', 'title' => '页面内容', 'desc' => '空 Builder 示例。插件演示页仅隐藏主题 CMS 模块。', 'module_exclude_groups' => ['CMS 模块'],
-        'menu_location_data' => '__registered_nav_menus__',
-        'global_label' => '布局示例',
-        'global_fields' => [
-            ['id' => 'demo_global_mode', 'type' => 'select', 'title' => '布局模式', 'options' => ['wide' => '宽屏', 'boxed' => '盒装', 'fluid' => '流式'], 'default' => 'wide', 'width' => '1/2'],
-            ['id' => 'demo_global_note', 'type' => 'text', 'title' => '布局备注', 'default' => '这是全局设置 tab 的示例。', 'width' => '1/2'],
-        ],
-        'slots' => [
-            ['id' => 'main', 'label' => '页面内容'],
-            ['id' => 'after_main', 'label' => '内容下方'],
-        ], 'default' => ['slots' => ['main' => [], 'after_main' => []]], 'width' => 'full'],
-    ],
-]);
+require_once __DIR__ . '/demo-builder.php';
+\Eva\Framework\Demo\Builder::register($eva_demo_option_id, $eva_demo_standalone);
 
 \Eva::createSection($eva_demo_option_id, [
     'id'     => 'field-dependency',
