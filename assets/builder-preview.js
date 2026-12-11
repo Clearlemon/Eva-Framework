@@ -454,10 +454,45 @@
     return button;
   }
 
+  var observedQuickTools = new Set();
+  var quickToolsObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.target.isConnected) fitQuickTools(entry.target, entry.contentRect.width);
+      else unobserveQuickTools(entry.target);
+    });
+  }) : null;
+
+  function fitQuickTools(group, width) {
+    var direct = group.firstElementChild;
+    var more = group.lastElementChild;
+    if (!direct || direct === more || !group.isConnected) return;
+    var style = getComputedStyle(group);
+    var size = parseFloat(style.getPropertyValue('--eva-builder-tool-size')) || 26;
+    var gap = parseFloat(style.columnGap) || 0;
+    var count = direct.children.length;
+    var capacity = Math.floor((width + gap) / (size + gap));
+    var hasOverflow = capacity < count;
+    var visible = hasOverflow ? Math.max(0, capacity - 1) : count;
+    if (group._evaVisibleFields === visible) return;
+    group._evaVisibleFields = visible;
+    direct.hidden = visible === 0;
+    more.hidden = !hasOverflow;
+    Array.from(direct.children).forEach(function (button, index) {
+      button.hidden = index >= visible;
+    });
+  }
+
+  function unobserveQuickTools(group) {
+    if (observedQuickTools.delete(group)) quickToolsObserver.unobserve(group);
+  }
+
   function renderQuickTools(toolbar, fields, open) {
     var group = toolbar.querySelector(':scope > .eva-builder-preview-shortcuts');
     if (!fields || !fields.length) {
-      if (group) { group.remove(); }
+      if (group) {
+        unobserveQuickTools(group);
+        group.remove();
+      }
       return;
     }
     if (!group) {
@@ -465,15 +500,22 @@
       group.className = 'eva-builder-preview-shortcuts';
       toolbar.insertBefore(group, toolbar.querySelector('.eva-builder-preview-tools'));
     }
+    if (quickToolsObserver && !observedQuickTools.has(group)) {
+      observedQuickTools.add(group);
+      quickToolsObserver.observe(group);
+    }
     var signature = JSON.stringify(fields);
     if (group._evaFields !== signature) {
       var direct = document.createElement('div');
       direct.className = 'eva-builder-preview-quick-fields';
+      direct.hidden = true;
       fields.forEach(function (field) {
         direct.appendChild(quickButton('quick-field', field));
       });
-      group.replaceChildren(direct, quickButton('quick-settings', { label: '快捷设置', type: 'settings' }));
+      group.replaceChildren(direct, quickButton('quick-settings', { label: '更多快捷设置', type: 'settings' }));
       group._evaFields = signature;
+      group._evaVisibleFields = null;
+      if (quickToolsObserver) fitQuickTools(group, group.clientWidth);
     }
     group.querySelectorAll('button').forEach(function (button) {
       var compact = button.getAttribute('data-eva-builder-action') === 'quick-settings';
@@ -485,6 +527,9 @@
 
   // 可用入口随各组件的工具栏显示，打开状态只归属触发字段编辑的组件。
   function syncQuickTools(fieldsByUid, open) {
+    observedQuickTools.forEach(function (group) {
+      if (!group.isConnected) unobserveQuickTools(group);
+    });
     document.querySelectorAll('[data-eva-builder-module] > .eva-builder-preview-toolbar').forEach(function (toolbar) {
       var uid = toolbar.parentElement.getAttribute('data-eva-builder-module');
       var fields = Object.prototype.hasOwnProperty.call(fieldsByUid, uid) ? fieldsByUid[uid] : null;

@@ -249,8 +249,9 @@ body.eva-builder-preview:not(.eva-builder-editing) :is(.eva-builder-preview-tool
 .eva-builder-preview-toolbar {
   --eva-builder-action-accent: var(--user-accent, var(--theme-color, var(--accent, var(--eva-primary, var(--wp--preset--color--primary, #ff758c)))));
   --eva-builder-action-ink: color-mix(in srgb, var(--eva-builder-action-accent) 38%, #111827);
+  --eva-builder-tool-size: 26px;
+  --eva-builder-tool-gap: 4px;
   position: absolute;
-  container: eva-builder-toolbar / inline-size;
   inset-inline: 0;
   inset-block-end: calc(100% + var(--eva-builder-toolbar-gap));
   z-index: 30;
@@ -286,7 +287,7 @@ body.eva-builder-editing:not(.eva-builder-module-dragging) .eva-builder-preview-
 .eva-builder-preview-tools {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--eva-builder-tool-gap);
   min-inline-size: 0;
   padding-block: 2px;
   overflow-x: auto;
@@ -325,7 +326,7 @@ body.eva-builder-module-dragging {
 .eva-builder-preview-shortcuts button {
   display: grid;
   place-items: center;
-  inline-size: 26px;
+  inline-size: var(--eva-builder-tool-size);
   cursor: pointer;
 }
 
@@ -339,11 +340,19 @@ body.eva-builder-module-dragging {
 .eva-builder-preview-shortcuts,
 .eva-builder-preview-quick-fields {
   display: flex;
-  flex: none;
-  gap: 4px;
+  gap: var(--eva-builder-tool-gap);
 }
 
-.eva-builder-preview-shortcuts { margin-inline-end: auto; }
+.eva-builder-preview-quick-fields {
+  flex: none;
+}
+
+.eva-builder-preview-shortcuts {
+  flex: 1 1 0;
+  min-inline-size: var(--eva-builder-tool-size);
+  overflow: hidden;
+}
+
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="icon"]::before { content: "\eddf"; }
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="spinner"]::before { content: "\eebb"; }
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="link"]::before { content: "\eeb8"; }
@@ -352,16 +361,15 @@ body.eva-builder-module-dragging {
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="select"]::before { content: "\eebd"; }
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="image_select"]::before { content: "\f158"; }
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="media"]::before { content: "\ee4b"; }
-.eva-builder-preview-shortcuts [data-eva-builder-quick-type="settings"]::before { content: "\ec9d"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="switcher"]::before { content: "\f219"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="group"]::before { content: "\ea7e"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="repeater"]::before { content: "\f00d"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="upload"]::before { content: "\ed82"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="settings"]::before { content: "\ef79"; }
 .eva-builder-preview-shortcuts [data-eva-builder-quick-glyph]::before { content: attr(data-eva-builder-quick-glyph); }
-.eva-builder-preview-shortcuts [data-eva-builder-action="quick-settings"] { display: none; }
+.eva-builder-preview-shortcuts [hidden] { display: none; }
 .eva-builder-preview-shortcuts [aria-expanded="true"] {
   background: color-mix(in srgb, var(--eva-builder-action-accent) 30%, #fff);
-}
-
-@container eva-builder-toolbar (max-width: 244px) {
-  .eva-builder-preview-quick-fields { display: none; }
-  .eva-builder-preview-shortcuts [data-eva-builder-action="quick-settings"] { display: grid; }
 }
 
 .eva-builder-preview-tools button[data-eva-builder-action="duplicate"] {

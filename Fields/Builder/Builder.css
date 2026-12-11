@@ -72,7 +72,7 @@
   padding: 6px;
   overflow: auto;
   border: 1px solid var(--eva-border);
-  border-radius: var(--eva-radius-lg);
+  border-radius: var(--eva-radius-lg, 8px);
   background: var(--eva-surface);
   box-shadow: var(--eva-shadow-menu);
   pointer-events: auto;
@@ -84,6 +84,11 @@
 
 .eva-pb-quick-panel .eva-pb-field {
   gap: 4px;
+}
+
+.eva-pb-quick-panel .eva-f-switch:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--eva-primary) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .eva-pb-quick-panel .eva-spinner {
@@ -118,8 +123,25 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .eva-pb-quick-panel.eva-pb-popover-enter-active {
+    animation: eva-pb-quick-enter 220ms cubic-bezier(.2, .7, .3, 1) both;
+    transition: none;
+  }
+
   .eva-pb-component-entry {
     animation: eva-pb-component-enter 190ms cubic-bezier(.2, .7, .3, 1);
+  }
+}
+
+@keyframes eva-pb-quick-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--eva-pb-popover-slide, -8px)) scale(.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 

@@ -12,14 +12,26 @@
     button_set: { icon: 'ri-menu-2-line', width: 208 },
     select: { icon: 'ri-list-settings-line' },
     image_select: { icon: 'ri-slideshow-line', width: 272, height: 208 },
-    media: { icon: 'ri-image-line', width: 256, height: 96 }
+    media: { icon: 'ri-image-line', width: 256, height: 96 },
+    switcher: { icon: 'ri-toggle-line' },
+    group: { icon: 'ri-article-line', width: 310, height: 186 },
+    repeater: { icon: 'ri-play-list-2-line', width: 344, height: 232 },
+    upload: { icon: 'ri-folder-upload-line', width: 300, height: 178 }
   };
   // toolbar_icon 可为同类型的快捷字段指定更贴合用途的 Remix 图标。
   var quickFieldGlyphs = {
     'ri-expand-height-line': '\uf49c',
     'ri-timer-line': '\uf215',
     'ri-layout-row-line': '\uee9d',
-    'ri-calendar-line': '\ueb27'
+    'ri-calendar-line': '\ueb27',
+    'ri-play-circle-line': '\uf009',
+    'ri-arrow-left-right-line': '\uea62',
+    'ri-record-circle-line': '\uf05a',
+    'ri-text-spacing': '\uf1ff',
+    'ri-trophy-line': '\uf22f',
+    'ri-link-m': '\ueeaf',
+    'ri-code-s-slash-line': '\uebad',
+    'ri-user-voice-line': '\uf27a'
   };
 
   runtime.fields = {
@@ -301,7 +313,7 @@
     quickInlineField: function () {
       var field = this.quickActiveField();
       if (!field || quickFieldControls[field.type].picker) return null;
-      if (field.type === 'media') return Object.assign({}, field, { show_drop: false });
+      if (field.type === 'media' || field.type === 'upload') return Object.assign({}, field, { show_drop: false });
       if (field.type === 'image_select') return Object.assign({}, field, { columns: 2 });
       return field;
     },
@@ -386,7 +398,7 @@
         bottom: upwards ? window.innerHeight - rect.top + 6 + 'px' : 'auto',
         maxHeight: Math.max(0, upwards ? above : below) + 'px',
         transformOrigin: upwards ? 'bottom left' : 'top left',
-        '--eva-pb-popover-slide': upwards ? '5px' : '-5px'
+        '--eva-pb-popover-slide': upwards ? '8px' : '-8px'
       };
     },
 
