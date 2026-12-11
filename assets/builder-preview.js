@@ -441,15 +441,16 @@
     updateSlots();
   }
 
-  function quickButton(action, label, type, field) {
+  function quickButton(action, field) {
     var button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('data-eva-builder-action', action);
-    button.setAttribute('data-eva-builder-quick-type', type);
-    if (field) { button.setAttribute('data-eva-builder-quick-field', field); }
-    button.setAttribute('aria-label', label);
+    button.setAttribute('data-eva-builder-quick-type', field.type);
+    if (field.id) { button.setAttribute('data-eva-builder-quick-field', field.id); }
+    if (field.glyph) { button.setAttribute('data-eva-builder-quick-glyph', field.glyph); }
+    button.setAttribute('aria-label', field.label);
     button.setAttribute('aria-haspopup', 'dialog');
-    button.title = label;
+    button.title = field.label;
     return button;
   }
 
@@ -469,9 +470,9 @@
       var direct = document.createElement('div');
       direct.className = 'eva-builder-preview-quick-fields';
       fields.forEach(function (field) {
-        direct.appendChild(quickButton('quick-field', field.label, field.type, field.id));
+        direct.appendChild(quickButton('quick-field', field));
       });
-      group.replaceChildren(direct, quickButton('quick-settings', '快捷设置', 'settings'));
+      group.replaceChildren(direct, quickButton('quick-settings', { label: '快捷设置', type: 'settings' }));
       group._evaFields = signature;
     }
     group.querySelectorAll('button').forEach(function (button) {

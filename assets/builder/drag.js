@@ -5,47 +5,76 @@
 
   runtime.drag = {
 
-    startSlotItemDrag: function (event, uid, slot) {
+    startSlotItemDrag: function (event, uid, slot, visibleItems) {
       if (this.slotItemDrag || !event.isPrimary || event.button !== 0) { return; }
       var handle = event.currentTarget;
+      var layout = !!handle.closest('.eva-pb-slot-layout-item');
+      var list = handle.closest(layout ? '.eva-pb-slot-tree' : '.eva-pb-slot-list');
+      if (!list) return;
       this.slotItemDrag = {
         uid: uid,
         slot: slot,
+        layout: layout,
+        visibleItems: layout ? null : (visibleItems || this.items(slot)),
         handle: handle,
-        list: handle.closest('.eva-pb-slot-list'),
+        list: list,
         pointerId: event.pointerId,
         y: event.clientY,
         active: false,
-        index: -1
+        target: null
       };
       event.preventDefault();
       handle.focus({ preventScroll: true });
       handle.setPointerCapture(event.pointerId);
     },
 
-    // 命中位置按每行中线划分，行间留白也可作为投放位置。
-    slotItemDropIndex: function (drag, event, scroll) {
-      if (!drag.list.isConnected || drag.slot !== this.currentSlotId()) { return -1; }
+    // 以目标实例定位落点，布局可落在同一父栏位的布局入口或组件行。
+    slotItemDropTarget: function (drag, event, scroll) {
+      if (!drag.list.isConnected || (!drag.layout && drag.slot !== this.currentSlotId())) { return null; }
       var panel = drag.list.closest('.eva-pb-right');
       var viewport = panel.getBoundingClientRect();
       if (event.clientX < viewport.left || event.clientX > viewport.right ||
-          event.clientY < viewport.top || event.clientY > viewport.bottom) { return -1; }
+          event.clientY < viewport.top || event.clientY > viewport.bottom) { return null; }
       if (scroll) {
         if (event.clientY < viewport.top + 36) { panel.scrollTop -= 14; }
         if (event.clientY > viewport.bottom - 36) { panel.scrollTop += 14; }
       }
       var bounds = drag.list.getBoundingClientRect();
       if (event.clientX < bounds.left || event.clientX > bounds.right ||
-          event.clientY < bounds.top - 4 || event.clientY > bounds.bottom + 4) { return -1; }
+          event.clientY < bounds.top - 4 || event.clientY > bounds.bottom + 4) { return null; }
 
       var rows = Array.from(drag.list.querySelectorAll('.eva-pb-slot-item'));
+      if (drag.layout) {
+        var hit = rows.find(function (row) {
+          if (row.dataset.evaSlotId !== drag.slot || row.dataset.evaSlotItem === drag.uid || row.closest('[inert]')) return false;
+          var rect = row.getBoundingClientRect();
+          return rect.height > 0 && event.clientY >= rect.top - 4 && event.clientY <= rect.bottom + 4;
+        });
+        if (!hit) return null;
+        var hitRect = hit.getBoundingClientRect();
+        return { uid: hit.dataset.evaSlotItem, after: event.clientY >= hitRect.top + hitRect.height / 2 };
+      }
+
       var from = rows.indexOf(drag.handle.closest('.eva-pb-slot-item'));
       var index = rows.findIndex(function (row) {
         var rect = row.getBoundingClientRect();
         return event.clientY < rect.top + rect.height / 2;
       });
       if (index < 0) { index = rows.length; }
-      return from < 0 || index === from || index === from + 1 ? -1 : index;
+      if (from < 0 || index === from || index === from + 1) return null;
+      var after = index === rows.length;
+      return { uid: rows[after ? index - 1 : index].dataset.evaSlotItem, after: after };
+    },
+
+    slotItemDragClasses: function (uid, slot) {
+      var drag = this.slotItemDrag;
+      var sameSlot = drag && drag.active && drag.slot === slot;
+      var target = sameSlot && drag.target && drag.target.uid === uid;
+      return {
+        'is-dragging': sameSlot && drag.uid === uid,
+        'is-drop-before': target && !drag.target.after,
+        'is-drop-after': target && drag.target.after
+      };
     },
 
     onSlotItemDragMove: function (event) {
@@ -53,24 +82,28 @@
       if (!drag || event.pointerId !== drag.pointerId ||
           (!drag.active && Math.abs(event.clientY - drag.y) < 5)) { return; }
       drag.active = true;
-      drag.index = this.slotItemDropIndex(drag, event, true);
+      drag.target = this.slotItemDropTarget(drag, event, true);
     },
 
     finishSlotItemDrag: function (event, drop) {
       var drag = this.slotItemDrag;
       if (!drag || (event && event.pointerId !== undefined && event.pointerId !== drag.pointerId)) { return; }
-      var index = drop && drag.active ? this.slotItemDropIndex(drag, event, false) : -1;
+      var target = drop && drag.active ? this.slotItemDropTarget(drag, event, false) : null;
       this.slotItemDrag = null;
       if (drag.handle.hasPointerCapture(drag.pointerId)) { drag.handle.releasePointerCapture(drag.pointerId); }
       if (event && event.key === 'Escape') { event.preventDefault(); }
-      if (index < 0) { return; }
+      if (!target) { return; }
 
-      var from = this.items().findIndex(function (item) { return item.uid === drag.uid; });
-      if (from >= 0) { this.moveItem(drag.uid, index - from - (index > from ? 1 : 0)); }
+      var items = drag.layout ? this.items(drag.slot) : drag.visibleItems;
+      var from = items.findIndex(function (item) { return item.uid === drag.uid; });
+      var to = items.findIndex(function (item) { return item.uid === target.uid; });
+      if (from < 0 || to < 0) return;
+      var index = to + (target.after ? 1 : 0);
+      this.moveItem(drag.uid, index - from - (index > from ? 1 : 0), drag.layout ? null : items, drag.slot);
     },
 
-    moveSlotItem: function (event, uid, offset) {
-      if (this.slotItemDrag || !this.moveItem(uid, offset)) { return; }
+    moveSlotItem: function (event, uid, offset, visibleItems, slotId) {
+      if (this.slotItemDrag || !this.moveItem(uid, offset, visibleItems, slotId)) { return; }
       var button = event.currentTarget;
       this.$nextTick(function () {
         if (!button.isConnected) { return; }

@@ -70,7 +70,9 @@
           layout.tracks.forEach((_, index) => {
             const tab = item.values?.['tab_' + (index + 1)];
             const area = layout.axis === 'tabs' ? tab || '标签 ' + (index + 1) : '区域 ' + (index + 1);
-            visit({ id: areaId(item.uid, index), label: frame + ' · ' + area }, parents);
+            const region = { id: areaId(item.uid, index), label: frame + ' · ' + area };
+            if (index === 0) region.layoutOwner = { uid: item.uid, type: item.type, slotId: slot.id };
+            visit(region, parents);
           });
         }
       };

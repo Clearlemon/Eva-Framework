@@ -137,7 +137,7 @@
       '        </div>',
       '      </div>',
       '    </div>',
-      '    <main class="eva-content">',
+      '    <main ref="pageContent" class="eva-content">',
       '      <div v-if="active === \'eva-guide\'" class="eva-guide">',
       '        <section class="eva-guide-hero">',
       '          <div class="eva-guide-hero-main">',

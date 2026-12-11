@@ -411,15 +411,10 @@
 }
 
 /* 构建器设置控件共用侧栏的字段外观。 */
-:is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) .eva-spinner,
-.eva-pb-right .eva-pb-fields .eva-button-set,
-.eva-pb-right .eva-pb-fields .eva-text-input-wrap,
-.eva-pb-right .eva-pb-fields .eva-common-input,
-.eva-pb-right .eva-pb-fields .eva-f-input,
-.eva-pb-right .eva-pb-fields .eva-f-textarea,
-.eva-pb-right .eva-pb-fields .eva-select-trigger,
-.eva-pb-right .eva-pb-fields .eva-ajax-trigger,
-.eva-pb-right .eva-pb-fields .eva-resource-trigger {
+:is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) :is(
+  .eva-spinner, .eva-button-set, .eva-text-input-wrap, .eva-common-input, .eva-f-input,
+  .eva-f-textarea, .eva-select-trigger, .eva-ajax-trigger, .eva-resource-trigger
+) {
   border: 0;
   box-shadow: none;
 }
@@ -430,7 +425,7 @@
 
 :is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) .eva-spinner>button,
 :is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) .eva-spin-value,
-.eva-pb-right .eva-pb-fields .eva-button-set button {
+:is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) .eva-button-set button {
   border: 0;
 }
 
@@ -438,14 +433,9 @@
   background: transparent;
 }
 
-.eva-pb-right .eva-pb-fields .eva-button-set {
-  background: var(--eva-soft);
-}
-
-.eva-pb-right .eva-pb-fields .eva-select-trigger,
-.eva-pb-right .eva-pb-fields .eva-ajax-trigger,
-.eva-pb-right .eva-pb-fields .eva-resource-trigger,
-.eva-pb-right .eva-pb-fields .eva-text-input-wrap {
+:is(.eva-pb-right .eva-pb-fields, .eva-pb-quick-panel) :is(
+  .eva-button-set, .eva-select-trigger, .eva-ajax-trigger, .eva-resource-trigger, .eva-text-input-wrap
+) {
   background: var(--eva-soft);
 }
 
@@ -2245,8 +2235,8 @@ body.eva-pb-resizing * {
   touch-action: auto;
 }
 
-.eva-pb-slot-list.is-dragging,
-.eva-pb-slot-list.is-dragging button {
+:is(.eva-pb-slot-list, .eva-pb-slot-tree).is-dragging,
+:is(.eva-pb-slot-list, .eva-pb-slot-tree).is-dragging button {
   cursor: grabbing;
   user-select: none;
 }

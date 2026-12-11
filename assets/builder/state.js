@@ -236,6 +236,17 @@
         return this.compactPanels ? this.canvasMode === 'preview' || this.compactPanel !== 'right' : this.rightCollapsed;
       },
 
+      pageBlockGroups: function () {
+        return this.slotGroups().map(function (group) {
+          var items = group.items.filter(function (item) {
+            return !this.layoutDefinition(item.type);
+          }, this);
+          return { id: group.id, label: group.label, items: items };
+        }, this).filter(function (group) {
+          return group.items.length > 0;
+        });
+      },
+
       historyOptionId: function () {
         var group = (cfg.saveGroups || []).find(function (entry) {
           return (entry.fieldIds || []).indexOf(this.field.id) !== -1;

@@ -347,7 +347,13 @@ body.eva-builder-module-dragging {
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="icon"]::before { content: "\eddf"; }
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="spinner"]::before { content: "\eebb"; }
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="link"]::before { content: "\eeb8"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="text"]::before { content: "\f201"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="button_set"]::before { content: "\ef32"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="select"]::before { content: "\eebd"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="image_select"]::before { content: "\f158"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-type="media"]::before { content: "\ee4b"; }
 .eva-builder-preview-shortcuts [data-eva-builder-quick-type="settings"]::before { content: "\ec9d"; }
+.eva-builder-preview-shortcuts [data-eva-builder-quick-glyph]::before { content: attr(data-eva-builder-quick-glyph); }
 .eva-builder-preview-shortcuts [data-eva-builder-action="quick-settings"] { display: none; }
 .eva-builder-preview-shortcuts [aria-expanded="true"] {
   background: color-mix(in srgb, var(--eva-builder-action-accent) 30%, #fff);
@@ -358,9 +364,14 @@ body.eva-builder-module-dragging {
   .eva-builder-preview-shortcuts [data-eva-builder-action="quick-settings"] { display: grid; }
 }
 
+.eva-builder-preview-tools button[data-eva-builder-action="duplicate"] {
+  --eva-builder-action-accent: #3b82f6;
+  --eva-builder-action-ink: #1e40af;
+}
+
 .eva-builder-preview-tools button[data-eva-builder-action="remove"] {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--eva-builder-action-accent) 66%, #fff);
+  --eva-builder-action-accent: #ef4444;
+  --eva-builder-action-ink: #b91c1c;
 }
 
 .eva-builder-preview-toolbar button:hover {

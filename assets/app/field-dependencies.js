@@ -174,6 +174,12 @@
     }
 
 
-    return { Field_Row_Show: Field_Row_Show, Visible_Fields: Visible_Fields, Field_Row_Class: Field_Row_Class, Field_For_Render: Field_For_Render };
+    return {
+      Dependency_Match_Group: Dependency_Match_Group,
+      Field_Row_Show: Field_Row_Show,
+      Visible_Fields: Visible_Fields,
+      Field_Row_Class: Field_Row_Class,
+      Field_For_Render: Field_For_Render,
+    };
   };
 })(window.EvaApp = window.EvaApp || {});

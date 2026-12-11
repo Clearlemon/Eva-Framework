@@ -4,6 +4,23 @@
   var clone = runtime.clone;
   var hasOwn = runtime.hasOwn;
   var dependencyVisible = runtime.dependencyVisible;
+  var quickFieldControls = {
+    icon: { icon: 'ri-grid-line', picker: true },
+    spinner: { icon: 'ri-list-ordered' },
+    link: { icon: 'ri-links-line', picker: true },
+    text: { icon: 'ri-text', width: 208 },
+    button_set: { icon: 'ri-menu-2-line', width: 208 },
+    select: { icon: 'ri-list-settings-line' },
+    image_select: { icon: 'ri-slideshow-line', width: 272, height: 208 },
+    media: { icon: 'ri-image-line', width: 256, height: 96 }
+  };
+  // toolbar_icon 可为同类型的快捷字段指定更贴合用途的 Remix 图标。
+  var quickFieldGlyphs = {
+    'ri-expand-height-line': '\uf49c',
+    'ri-timer-line': '\uf215',
+    'ri-layout-row-line': '\uee9d',
+    'ri-calendar-line': '\ueb27'
+  };
 
   runtime.fields = {
 
@@ -77,13 +94,22 @@
     slotGroups: function () {
       var value = this.usesSlots() ? this.builderValue() : { slots: { main: this.items() } };
       var activeSlot = this.currentSlotId();
-      return this.slots().map(function (slot) {
+      var slots = this.slots();
+      // 已有独立可展开栏位的布局，不在父栏位里重复列为一条组件。
+      var representedLayouts = new Set(slots.flatMap(function (slot) { return slot.owners; }));
+      return slots.map(function (slot) {
+        var items = Array.isArray(value.slots[slot.id]) ? value.slots[slot.id] : [];
+        var owner = slot.layoutOwner;
+        var siblings = owner && value.slots[owner.slotId];
+        var ownerIndex = Array.isArray(siblings) ? siblings.findIndex(function (item) { return item.uid === owner.uid; }) : -1;
         return {
           id: slot.id,
           label: slot.label,
           depth: slot.owners.length,
           active: slot.id === activeSlot,
-          items: Array.isArray(value.slots[slot.id]) ? value.slots[slot.id] : []
+          items: items,
+          visibleItems: items.filter(function (item) { return !representedLayouts.has(item.uid); }),
+          layout: ownerIndex < 0 ? null : Object.assign({ index: ownerIndex, count: siblings.length }, owner)
         };
       });
     },
@@ -230,9 +256,8 @@
       return Array.from(new Set(module.toolbar_fields)).map(function (id) {
         return fields.find(function (field) { return field.id === id; });
       }).filter(function (field) {
-        return field && !field.disabled && !field.readonly &&
-          (field.type === 'icon' || field.type === 'spinner' ||
-            (field.type === 'link' && (field.internal_picker === true || field.internal_picker === 'true' || field.internalPicker === true)));
+        if (!field || field.disabled || field.readonly || !hasOwn(quickFieldControls, field.type)) return false;
+        return field.type !== 'link' || field.internal_picker === true || field.internal_picker === 'true' || field.internalPicker === true;
       });
     },
 
@@ -245,7 +270,12 @@
           var fields = this.quickFields(item);
           if (fields.length) {
             result[item.uid] = fields.map(function (field) {
-              return { id: field.id, type: field.type, label: this.tv(field.title || field.id) };
+              return {
+                id: field.id,
+                type: field.type,
+                label: this.tv(field.title || field.id),
+                glyph: quickFieldGlyphs[this.quickFieldIcon(field)] || ''
+              };
             }, this);
           }
         }, this);
@@ -260,7 +290,20 @@
     },
 
     quickFieldIcon: function (field) {
-      return { icon: 'ri-grid-line', spinner: 'ri-list-ordered', link: 'ri-links-line' }[field.type];
+      return hasOwn(quickFieldGlyphs, field.toolbar_icon) ? field.toolbar_icon : quickFieldControls[field.type].icon;
+    },
+
+    quickPickerField: function () {
+      var field = this.quickActiveField();
+      return field && quickFieldControls[field.type].picker ? field : null;
+    },
+
+    quickInlineField: function () {
+      var field = this.quickActiveField();
+      if (!field || quickFieldControls[field.type].picker) return null;
+      if (field.type === 'media') return Object.assign({}, field, { show_drop: false });
+      if (field.type === 'image_select') return Object.assign({}, field, { columns: 2 });
+      return field;
     },
 
     quickCanvasTrigger: function (selection) {
@@ -329,10 +372,13 @@
     quickPanelStyle: function () {
       var rect = this.quickSettings.rect;
       var menu = !this.quickSettings.field;
-      var width = Math.min(menu ? 132 : 174, window.innerWidth - 16);
+      var field = this.quickActiveField();
+      var control = field && quickFieldControls[field.type];
+      var width = Math.min(menu ? 132 : (control?.width || 174), window.innerWidth - 16);
       var below = window.innerHeight - rect.top - rect.height - 14;
       var above = rect.top - 14;
-      var upwards = below < (menu ? 10 + this.quickFields().length * 26 : 68) && above > below;
+      var height = menu ? 10 + this.quickFields().length * 26 : (control?.height || 68);
+      var upwards = below < height && above > below;
       return {
         left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px',
         width: width + 'px',
@@ -347,7 +393,8 @@
     focusQuickPanel: function () {
       this.$nextTick(function () {
         var panel = this.$refs.quickPanel;
-        var target = panel && (panel.querySelector('input') || panel.querySelector('button'));
+        var target = panel && (panel.querySelector('input:not([type="file"]):not([type="hidden"]):not(:disabled)') ||
+          panel.querySelector('[role="radio"][tabindex="0"]') || panel.querySelector('button:not(:disabled)'));
         if (target) { target.focus({ preventScroll: true }); }
       });
     },
@@ -381,8 +428,9 @@
     onQuickSettingsOutside: function (event) {
       if (event.currentTarget === this._quickSettingsDocument) {
         if (event.target.closest('[data-eva-builder-action="quick-field"],[data-eva-builder-action="quick-settings"]')) { return; }
-      } else if (!this.$refs.quickPanel || this.$refs.quickPanel.contains(event.target)) {
-        // 图标以及链接选择器自行处理其内部和外部点击，包括链接的资源下拉层。
+      } else if (!this.$refs.quickPanel || this.$refs.quickPanel.contains(event.target) ||
+          event.target.closest('.eva-floating-panel, .eva-is-lightbox, .eva-media-browser, .eva-media-modal, .media-modal, .media-modal-backdrop')) {
+        // 浮层由对应字段管理，操作下拉选项、图片和媒体库时保留快捷面板。
         return;
       }
       this.closeQuickSettings(false);

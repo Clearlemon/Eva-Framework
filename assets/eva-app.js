@@ -117,6 +117,11 @@
       var active = Vue.ref(initialPage);
       var tabs = Vue.reactive(initialTabs);
       var activeTab = Vue.ref(initialPage);
+      var pageContent = Vue.ref(null);
+      var reducedPageMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      var pageNavigationId = 0;
+      var pageAnimation = null;
+      var leavingPage = null;
       var suppressDependencyAnimation = Vue.ref(false);
 
       function suppressDependencyAnimationOnce() {
@@ -300,16 +305,14 @@
         searchOpen.value = false;
       }
       function gotoResult(r) {
-        openMenu(r.sectionId);
-        if (active.value !== r.sectionId) {
-          active.value = r.sectionId;
-          activeTab.value = r.sectionId;
-        }
         closeSearch();
-        accordionSearchTarget.value = { path: r.path || r.id, reason: 'search', token: Date.now() };
-        Vue.nextTick(function () {
+        var navigation = openMenu(r.sectionId) || selectTab(r.sectionId);
+        navigation.then(function (selected) {
+          if (!selected) return;
+          accordionSearchTarget.value = { path: r.path || r.id, reason: 'search', token: Date.now() };
           if (r.path) { return; }
-          var el = Array.from(document.querySelectorAll('[data-eva-field-id]')).find(function (node) { return node.dataset.evaFieldId === r.id; });
+          var host = pageContent.value;
+          var el = host && Array.from(host.querySelectorAll('[data-eva-field-id]')).find(function (node) { return node.dataset.evaFieldId === r.id; });
           if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
         });
       }
@@ -375,14 +378,15 @@
 
       // 打开菜单对应内容页；首次打开时同步创建一个可关闭页签。
       function openMenu(id) {
-        if (id === 'eva-guide') { openGuide(); return; }
+        if (id === 'eva-guide') return openGuide();
         var m = findMenuItem(id);
         if (!m) return;
-        selectTab(id, m);
+        var navigation = selectTab(id, m);
         if (!tabs.find(function (t) { return t.id === id; })) {
           var tab = workspaceTab(id, true);
           if (tab) tabs.push(tab);
         }
+        return navigation;
       }
 
       // 已在第一个子页面时，点击父菜单可收起或重新展开这一组。
@@ -416,13 +420,87 @@
         el.scrollLeft = next;
       }
 
+      function stopPageAnimation() {
+        if (leavingPage) {
+          leavingPage.inert = false;
+          leavingPage = null;
+        }
+        if (pageAnimation) {
+          var animation = pageAnimation;
+          pageAnimation = null;
+          animation.cancel();
+        }
+      }
+
+      function canAnimatePage(element) {
+        return element && typeof element.animate === 'function' &&
+          !reducedPageMotion.matches && !document.hidden && !document.fullscreenElement;
+      }
+
+      function onPageMotionPreference(event) {
+        if (event.matches) stopPageAnimation();
+      }
+      Vue.onMounted(function () { reducedPageMotion.addEventListener('change', onPageMotionPreference); });
+      Vue.onBeforeUnmount(function () {
+        reducedPageMotion.removeEventListener('change', onPageMotionPreference);
+        pageNavigationId += 1;
+        stopPageAnimation();
+      });
+
       function selectTab(id, item) {
-        suppressDependencyAnimationOnce();
+        var navigationId = ++pageNavigationId;
+        var host = pageContent.value;
+        var outgoing = host && host.firstElementChild;
+        var changingPage = active.value !== id;
+        var interrupted = pageAnimation !== null;
+        var distance = mobileMenuLayout.value ? 10 : 16;
         var m = item || findMenuItem(id);
-        mobileMenuOverride.value = null;
-        sidebarMode.value = m && m.section === id ? 'management' : 'settings';
+        stopPageAnimation();
         activeTab.value = id;
-        active.value = id;
+
+        function commitPage() {
+          if (navigationId !== pageNavigationId) return Promise.resolve(false);
+          suppressDependencyAnimationOnce();
+          mobileMenuOverride.value = null;
+          sidebarMode.value = m && m.section === id ? 'management' : 'settings';
+          active.value = id;
+          return Vue.nextTick(function () {
+            if (navigationId !== pageNavigationId) return false;
+            if (changingPage && host) host.scrollTop = 0;
+            return true;
+          });
+        }
+
+        function enterPage() {
+          return commitPage().then(function (selected) {
+            if (!selected) return false;
+            stopPageAnimation();
+            var incoming = host.firstElementChild;
+            if (canAnimatePage(incoming)) {
+              var animation = incoming.animate([
+                { opacity: .16, transform: 'translateY(' + distance + 'px) scale(.996)' },
+                { opacity: 1, transform: 'none' }
+              ], { duration: 280, easing: 'cubic-bezier(.18, .75, .26, 1)' });
+              pageAnimation = animation;
+              animation.finished.then(function () {
+                if (pageAnimation === animation) pageAnimation = null;
+              }, function () {});
+            }
+            return true;
+          });
+        }
+
+        if (!changingPage || !canAnimatePage(outgoing)) return commitPage();
+        // 连点时直接进入最后选中的页面，避免旧动画排队。
+        if (interrupted) return enterPage();
+
+        leavingPage = outgoing;
+        leavingPage.inert = true;
+        pageAnimation = outgoing.animate([
+          { opacity: 1, transform: 'none' },
+          { opacity: .16, transform: 'translateY(-' + distance / 2 + 'px) scale(.997)' }
+        ], { duration: 95, easing: 'cubic-bezier(.4, 0, .85, .65)', fill: 'forwards' });
+        return pageAnimation.finished.then(enterPage, enterPage);
       }
 
       function closeTab(id) {
@@ -519,10 +597,11 @@
       var guideVisible = Vue.ref(cfg.guideVisible !== false);
 
       function openGuide() {
-        selectTab('eva-guide');
+        var navigation = selectTab('eva-guide');
         if (!tabs.find(function (t) { return t.id === 'eva-guide'; })) {
           tabs.push({ id: 'eva-guide', label: 'EVA框架使用指南', icon: 'ri-book-open-line', closable: true });
         }
+        return navigation;
       }
 
       function toggleGuide() {
@@ -696,13 +775,15 @@
         var first = keys.find(function (key) { return currentIds.indexOf(key.split('/')[0]) !== -1; }) || keys[0];
         var root = first.split('/')[0];
         var section = sections.find(function (item) { return (item.fields || []).some(function (f) { return f.id === root; }); });
-        if (section) { openMenu(section.id); active.value = section.id; activeTab.value = section.id; }
-        if (first.indexOf('/') !== -1) {
-          accordionSearchTarget.value = { path: first, reason: 'error', token: Date.now() };
-          return;
-        }
-        Vue.nextTick(function () {
-          var el = Array.from(document.querySelectorAll('[data-eva-field-id]')).find(function (node) { return node.dataset.evaFieldId === first; });
+        var navigation = section ? (openMenu(section.id) || selectTab(section.id)) : Vue.nextTick(function () { return true; });
+        navigation.then(function (selected) {
+          if (!selected) return;
+          if (first.indexOf('/') !== -1) {
+            accordionSearchTarget.value = { path: first, reason: 'error', token: Date.now() };
+            return;
+          }
+          var host = pageContent.value;
+          var el = host && Array.from(host.querySelectorAll('[data-eva-field-id]')).find(function (node) { return node.dataset.evaFieldId === first; });
           if (el && el.scrollIntoView) {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
@@ -710,6 +791,7 @@
       }
 
       var fieldDependencies = window.EvaApp.fieldDependencies(model, dependencySources, fieldCol, Field_Error);
+      var Dependency_Match_Group = fieldDependencies.Dependency_Match_Group;
       var Field_Row_Show = fieldDependencies.Field_Row_Show;
       var Visible_Fields = fieldDependencies.Visible_Fields;
       var Field_Row_Class = fieldDependencies.Field_Row_Class;
@@ -820,6 +902,7 @@
         afterHtml: cfg.afterHtml || '',
         model: model,
         fieldErrors: fieldErrors,
+        pageContent: pageContent,
         currentSection: currentSection,
         isFlush: isFlush,
         saving: saving,

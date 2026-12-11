@@ -191,23 +191,23 @@
     },
 
     // 功能：当前页面实例数组（读取用，保持响应式）。
-    items: function () {
+    items: function (slotId) {
       if (!this.usesSlots()) {
         return Array.isArray(this.modelValue) ? this.modelValue : [];
       }
       var value = this.builderValue();
-      var slot = this.currentSlotId();
+      var slot = slotId || this.currentSlotId();
       return Array.isArray(value.slots[slot]) ? value.slots[slot] : [];
     },
 
     // 功能：发出更新。
-    emitItems: function (next, value, motion) {
+    emitItems: function (next, value, motion, slotId) {
       if (!this.usesSlots()) {
         this.$emit('update:modelValue', next);
         return;
       }
       value = value || this.builderValue();
-      var slot = this.currentSlotId();
+      var slot = slotId || this.currentSlotId();
       value.slots[slot] = next;
       if (motion && this.canvasMode === 'edit') {
         this._previewMotion = { kind: motion.kind, slot: slot, uid: motion.uid };
@@ -251,29 +251,43 @@
     },
 
     // 功能：删除实例。
-    removeItem: function (uid) {
-      var items = this.items();
+    removeItem: function (uid, slotId) {
+      var value = this.usesSlots() ? this.builderValue() : null;
+      var slot = value ? (slotId || this.currentSlotId()) : '';
+      var items = value ? (value.slots[slot] || []) : this.items();
       var removed = items.find(function (item) { return item.uid === uid; });
       if (!removed) { return; }
-      var value = this.usesSlots() ? this.builderValue() : null;
+      var removesActiveSlot = value && this.layoutDefinition(removed.type) && this.slots().some(function (entry) {
+        return entry.id === this.activeSlot && entry.owners.includes(uid);
+      }, this);
       if (value) { this.removeLayoutAreas(removed, value.slots); }
       var next = items.filter(function (item) { return item.uid !== uid; });
-      if (this.selectedUid === uid) {
+      if (removesActiveSlot) this.activeSlot = slot;
+      if (removesActiveSlot || this.selectedUid === uid) {
         this.selectedUid = '';
         this.rightTab = 'page';
       }
-      this.emitItems(clone(next), value, { kind: 'removal', uid: uid });
+      this.emitItems(clone(next), value, { kind: 'removal', uid: uid }, slot);
     },
 
     // 功能：移动实例，保留中间其他组件的相对顺序。
-    moveItem: function (uid, offset) {
-      var next = clone(this.items());
-      var index = next.findIndex(function (item) { return item.uid === uid; });
+    moveItem: function (uid, offset, visibleItems, slotId) {
+      var next = clone(this.items(slotId));
+      var visibleUids = visibleItems && new Set(visibleItems.map(function (item) { return item.uid; }));
+      var ordered = visibleUids ? next.filter(function (item) { return visibleUids.has(item.uid); }) : next;
+      var index = ordered.findIndex(function (item) { return item.uid === uid; });
       var target = index + offset;
-      if (index < 0 || !Number.isInteger(target) || target < 0 || target >= next.length || index === target) { return false; }
-      var item = next.splice(index, 1)[0];
-      next.splice(target, 0, item);
-      this.emitItems(next);
+      if (index < 0 || !Number.isInteger(target) || target < 0 || target >= ordered.length || index === target) { return false; }
+      var item = ordered.splice(index, 1)[0];
+      ordered.splice(target, 0, item);
+      if (visibleUids) {
+        // 结构列表只移动可见组件，独立栏位对应的布局保持在原位置。
+        var position = 0;
+        next = next.map(function (entry) {
+          return visibleUids.has(entry.uid) ? ordered[position++] : entry;
+        });
+      }
+      this.emitItems(next, null, null, slotId);
       return true;
     },
 
