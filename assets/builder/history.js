@@ -19,7 +19,12 @@
       this._historySeq = (this._historySeq || 0) + 1;
       if (this._historyController) { this._historyController.abort(); this._historyController = null; }
       document.removeEventListener('keydown', this.historyKeyDown);
-      if (restoreFocus !== false) { this.$nextTick(function () { if (this.$refs.historyTrigger) { this.$refs.historyTrigger.focus({ preventScroll: true }); } }); }
+      if (restoreFocus !== false) {
+        this.$nextTick(function () {
+          var trigger = this.compactPanels ? this.$refs.toolbarMoreTrigger : this.$refs.historyTrigger;
+          trigger?.focus({ preventScroll: true });
+        });
+      }
     },
 
     historyKeyDown: function (event) {
@@ -109,7 +114,7 @@
         this.closeMenuLocations(false); this.closeMenuActions(false); this.closeMenuAddPanel(false); this.closeMenuSubmenu(false);
         this.menuLocation = current.location_id; this.menuEditor = current; this.menuEditorRemovedIds = removed;
         this.menuEditorSelectedItem = ''; this.menuEditorScopeKey = ''; this.menuEditorError = '';
-        this._menuEditorCache = {}; this.moduleTab = 'menu'; this.leftCollapsed = false;
+        this._menuEditorCache = {}; this.moduleTab = 'menu'; this.setPanelCollapsed('left', false);
         this.markMenuEditorDirty();
       }
       this.historyNotice = '已恢复到编辑器，请点击左下角保存。';

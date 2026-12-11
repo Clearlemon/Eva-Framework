@@ -2276,6 +2276,11 @@ body.eva-fullscreen #wpbody-content {
     height: 0;
   }
 
+  .eva-sb-menu-panel {
+    flex-direction: row;
+    align-items: center;
+  }
+
   /* 顶置《使用指南》在横排里不再单独分隔 */
   .eva-sb-group--fixed {
     margin-bottom: 0;
@@ -4003,9 +4008,38 @@ body.eva-fullscreen #wpbody-content {
 }
 .eva-admin .eva-form--flush .eva-field-meta { display: none; }
 
-/* 页面构建器在保留 Eva Framework 侧栏菜单的同时，铺满主内容区高度，进入沉浸式工作区。 */
-.eva-admin:has(.eva-form--flush .eva-pb) .eva-header,
+/* 页面构建器铺满主内容区，手机端复用 Eva 的底部控件条。 */
 .eva-admin:has(.eva-form--flush .eva-pb) .eva-tabsbar { display: none; }
+@media (width > 782px) {
+  .eva-admin:has(.eva-form--flush .eva-pb) .eva-header { display: none; }
+}
+@media (max-width: 782px) {
+  .eva-admin:has(.eva-form--flush .eva-pb) .eva-sidebar-save {
+    inset-inline: 14px auto;
+    bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 81;
+    display: flex;
+    height: var(--eva-mbar);
+    /* 为右侧快捷操作和间距留出空间。 */
+    max-width: calc(100% - 200px);
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .eva-admin:has(.eva-form--flush .eva-pb) .eva-sidebar-save .eva-savedock {
+    min-width: 0;
+    flex-direction: row;
+  }
+
+  .eva-admin:has(.eva-form--flush .eva-pb) .eva-sidebar-save .eva-savefab > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
 .eva-admin:has(.eva-form--flush .eva-pb) .eva-content { overflow: hidden; }
 .eva-admin .eva-form--flush:has(.eva-pb),
 .eva-admin .eva-form--flush:has(.eva-pb) .eva-form-card,

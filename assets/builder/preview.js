@@ -27,12 +27,14 @@
     },
 
     setCanvasMode: function (mode) {
+      this.closeToolbarMore();
       var changed = mode !== this.canvasMode;
       if (mode === 'preview') {
         if (changed) {
           this._editPanels = { left: this.leftCollapsed, right: this.rightCollapsed };
         }
         this.finishSlotItemDrag();
+        this.compactPanel = '';
         this.leftCollapsed = true;
         this.rightCollapsed = true;
       } else if (changed && this._editPanels) {
@@ -294,7 +296,8 @@
       } else if (action === 'remove') {
         this.removeItem(uid);
       } else {
-        this.queuePreview(0);
+        // 切换选中状态时保留画布里的组件及其运行状态。
+        this.postPreviewHtml({});
       }
     },
 

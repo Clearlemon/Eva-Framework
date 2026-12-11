@@ -59,9 +59,32 @@
       return window.EvaModules || {};
     },
 
+    toggleToolbarMore: function (event) {
+      if (this.toolbarMoreOpen) {
+        this.closeToolbarMore(true);
+        return;
+      }
+      this.pageMenuOpen = false;
+      this.closeLayoutPicker();
+      this.toolbarMoreOpen = true;
+      if (event.detail === 0) {
+        this.$nextTick(function () {
+          if (this.toolbarMoreOpen) {
+            this.$refs.toolbarMorePanel.querySelector('button, a[href]')?.focus({ preventScroll: true });
+          }
+        });
+      }
+    },
+
+    closeToolbarMore: function (restoreFocus = false) {
+      if (!this.toolbarMoreOpen) return;
+      this.toolbarMoreOpen = false;
+      if (restoreFocus) this.$refs.toolbarMoreTrigger?.focus({ preventScroll: true });
+    },
+
     // 功能：开始拖拽左右面板的尺寸分隔线或折叠图标。
     beginPanelResize: function (event, side, source) {
-      if (!event || event.button !== undefined && event.button !== 0) {
+      if (this.compactPanels || !event || event.button !== undefined && event.button !== 0) {
         return;
       }
       this.resizingPanel = side;
@@ -149,16 +172,54 @@
       }
     },
 
-    // 功能：图标轻点时保留原有折叠/展开行为；拖动结束后的 click 则忽略。
-    finishPanelToggleClick: function (side) {
+    // 手机抽屉的开关独立于桌面两侧面板和拖拽宽度。
+    syncCompactPanels: function (event) {
+      this.stopPanelResize();
+      this.suppressToggleClick = false;
+      this.compactPanels = event.matches;
+      this.compactPanel = '';
+      this.closeToolbarMore();
+    },
+
+    setPanelCollapsed: function (side, collapsed) {
+      if (this.compactPanels) {
+        if (!collapsed || this.compactPanel === side) {
+          this.compactPanel = collapsed ? '' : side;
+        }
+      } else if (side === 'left') {
+        this.leftCollapsed = collapsed;
+      } else {
+        this.rightCollapsed = collapsed;
+      }
+    },
+
+    // 图标轻点时切换面板；拖动结束后的 click 则忽略。
+    finishPanelToggleClick: function (side, event) {
       if (this.suppressToggleClick) {
         this.suppressToggleClick = false;
         return;
       }
-      if (side === 'left') {
-        this.leftCollapsed = !this.leftCollapsed;
-      } else {
-        this.rightCollapsed = !this.rightCollapsed;
+      var wasCollapsed = side === 'left' ? this.leftPanelCollapsed : this.rightPanelCollapsed;
+      this.setPanelCollapsed(side, !wasCollapsed);
+      if (this.compactPanels && wasCollapsed && event.detail === 0) {
+        this.$nextTick(function () {
+          if (this.compactPanel === side) {
+            var panel = this.$refs[side + 'Panel'];
+            var tab = panel.querySelector('.eva-pb-module-tab.is-active, .eva-pb-right-tabs .is-active');
+            (tab || panel).focus({ preventScroll: true });
+          }
+        });
+      }
+    },
+
+    dismissCompactPanel: function (event) {
+      if (!this.compactPanels || !this.compactPanel || event.defaultPrevented) {
+        return;
+      }
+      var trigger = this.$refs[this.compactPanel + 'PanelToggle'];
+      this.compactPanel = '';
+      if (trigger) {
+        trigger.focus({ preventScroll: true });
       }
     },
 

@@ -78,6 +78,10 @@
   pointer-events: auto;
 }
 
+.eva-pb-quick-panel.is-menu {
+  padding: 0;
+}
+
 .eva-pb-quick-panel .eva-pb-field {
   gap: 4px;
 }
@@ -99,24 +103,16 @@
 
 .eva-pb-quick-options {
   display: grid;
-  gap: 2px;
 }
 
-.eva-pb-quick-options button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
+.eva-pb-quick-options .eva-select-option {
   border: 0;
-  border-radius: var(--eva-radius);
   background: transparent;
-  color: var(--eva-text);
-  font: inherit;
+  font-family: inherit;
   text-align: start;
-  cursor: pointer;
 }
 
-.eva-pb-quick-options button:is(:hover, :focus-visible) {
+.eva-pb-quick-options .eva-select-option:is(:hover, :focus-visible) {
   background: var(--eva-primary-050);
   color: var(--eva-primary-600);
 }
@@ -552,16 +548,6 @@
   .eva-pb-left {
     border-bottom: 1px solid var(--eva-border);
   }
-
-  .eva-pb-modules {
-    flex-direction: row;
-    overflow-x: auto;
-  }
-
-  .eva-pb-mod {
-    width: auto;
-    flex: 0 0 auto;
-  }
 }
 
 /* Screenshot-like page builder shell */
@@ -844,7 +830,8 @@
   max-height: none;
 }
 
-.eva-pb-opacity-panel .eva-select-option {
+.eva-pb-opacity-panel .eva-select-option,
+.eva-pb-quick-options .eva-select-option {
   margin: 0;
   padding: 4px 8px;
   font-size: 12px;
@@ -901,19 +888,19 @@
   transform-origin: top right;
 }
 
-.eva-pb-layout-popover-enter-active {
+.eva-pb-popover-enter-active {
   transition: opacity .16s ease-out, transform var(--eva-ease);
 }
 
-.eva-pb-layout-popover-leave-active {
+.eva-pb-popover-leave-active {
   transition: opacity .14s ease-in, transform .16s ease-in;
   pointer-events: none;
 }
 
-.eva-pb-layout-popover-enter-from,
-.eva-pb-layout-popover-leave-to {
+.eva-pb-popover-enter-from,
+.eva-pb-popover-leave-to {
   opacity: 0;
-  transform: translateY(-5px) scale(.98);
+  transform: translateY(var(--eva-pb-popover-slide, -5px)) scale(.98);
 }
 
 .eva-pb-layout-directions {
@@ -1074,13 +1061,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .eva-pb-layout-popover-enter-active,
-  .eva-pb-layout-popover-leave-active,
+  .eva-pb-popover-enter-active,
+  .eva-pb-popover-leave-active,
   .eva-pb-layout-grid-enter-active,
   .eva-pb-layout-grid-leave-active,
   .eva-pb-layout-directions::before,
   .eva-pb-layout-directions button {
     transition: none;
+  }
+
+  .eva-pb-popover-enter-from,
+  .eva-pb-popover-leave-to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -1305,6 +1298,122 @@
 .eva-pb-body.is-right-collapsed .eva-pb-side-toggle--right {
   right: 4px;
   cursor: pointer;
+}
+
+.eva-pb-side-toggle-bar {
+  display: contents;
+}
+
+.eva-pb-side-toggle-label {
+  display: none;
+}
+
+.eva-admin:has(.eva-form--flush .eva-pb-body.is-compact-panels) {
+  height: 100dvh;
+}
+
+.eva-pb:is(.is-fullscreen, :fullscreen):has(> .eva-pb-body.is-compact-panels) {
+  height: 100dvh;
+  min-height: 100dvh;
+}
+
+.eva-pb-body.is-compact-panels {
+  flex-direction: column;
+}
+
+.is-compact-panels .eva-pb-side-toggle-bar {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--eva-border);
+  background: var(--eva-surface);
+}
+
+.is-compact-panels .eva-pb-side-toggle {
+  position: static;
+  width: auto;
+  height: 34px;
+  gap: 5px;
+  padding: 0 10px;
+  box-shadow: none;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.is-compact-panels .eva-pb-side-toggle-label {
+  display: inline;
+}
+
+.is-compact-panels .eva-pb-side-toggle[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--eva-primary) 32%, var(--eva-surface));
+  background: var(--eva-primary-050);
+  color: var(--eva-primary-600);
+}
+
+.is-compact-panels .eva-pb-stage,
+.is-compact-panels .eva-pb-canvas {
+  min-height: 0;
+}
+
+.eva-pb-body.is-compact-panels :is(.eva-pb-left, .eva-pb-right) {
+  inset: auto 0 0;
+  width: auto;
+  max-height: min(26rem, 54%);
+  border-radius: var(--eva-radius-lg) var(--eva-radius-lg) 0 0;
+  overscroll-behavior: contain;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition: transform var(--eva-ease), opacity var(--eva-ease);
+}
+
+.is-compact-panels.is-left-collapsed .eva-pb-left,
+.is-compact-panels.is-right-collapsed .eva-pb-right {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(18px);
+  transition-property: transform, opacity, visibility;
+}
+
+.is-compact-panels.is-left-collapsed .eva-pb-left > *,
+.is-compact-panels.is-right-collapsed .eva-pb-right > * {
+  opacity: 1;
+}
+
+.is-compact-panels :is(.eva-pb-module-tabs, .eva-pb-right-tabs) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  background: var(--eva-surface);
+}
+
+.is-compact-panels .eva-pb-module-tabs {
+  margin: 0;
+  padding: 3px 8px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.is-compact-panels .eva-pb-right-tabs {
+  height: 40px;
+  padding-inline: 12px;
+}
+
+.is-compact-panels .eva-pb-right-tabs button:focus-visible {
+  border-radius: var(--eva-radius);
+  outline: 1px solid var(--eva-primary);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eva-pb-body.is-compact-panels :is(.eva-pb-left, .eva-pb-right) {
+    transition: none;
+  }
 }
 
 /* 左右面板之间的可拖拽分隔线，拖动时只改变面板宽度，不影响画布内容。 */
@@ -2834,6 +2943,18 @@ body.eva-pb-resizing * {
   background: transparent;
 }
 
+.eva-pb-menu-location-card > .eva-pb-menu-location-head > div {
+  flex: 1;
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.eva-pb-menu-location-card > .eva-pb-menu-location-head span {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
 .eva-pb-menu-location-select-wrap {
   padding: 5px 0 0;
 }
@@ -3890,6 +4011,231 @@ body.eva-menu-dragging * {
 
 .eva-pb-actions .eva-pb-canvas-mode button:focus-visible {
   outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.eva-pb-toolbar-field {
+  display: contents;
+}
+
+.eva-pb-toolbar-label {
+  display: none;
+}
+
+.eva-pb.is-compact-toolbar {
+  --eva-pb-toolbar-height: 46px;
+}
+
+.eva-pb.is-compact-toolbar:not(.is-fullscreen):not(:fullscreen) {
+  position: relative;
+}
+
+.is-compact-toolbar .eva-pb-topbar {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  flex: none;
+  height: var(--eva-pb-toolbar-height);
+  min-height: var(--eva-pb-toolbar-height);
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+.is-compact-toolbar .eva-pb-brand {
+  display: none;
+}
+
+.is-compact-toolbar .eva-pb-center {
+  justify-self: stretch;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.is-compact-toolbar .eva-pb-topbar > .eva-pb-actions {
+  grid-column: 2;
+  flex-wrap: nowrap;
+  margin: 0;
+}
+
+.is-compact-toolbar :is(.eva-pb-page-picker, .eva-pb-layout-picker) {
+  position: static;
+  min-width: 0;
+}
+
+.is-compact-toolbar .eva-pb-page-select {
+  max-width: 100%;
+  min-width: 0;
+  height: 34px;
+  gap: 4px;
+  padding-inline: 7px;
+}
+
+.is-compact-toolbar .eva-pb-page-select > i {
+  flex: none;
+}
+
+.is-compact-toolbar .eva-pb-page-select > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-compact-toolbar .eva-pb-layout-trigger {
+  width: 34px;
+  height: 34px;
+}
+
+.is-compact-toolbar .eva-pb-page-backdrop {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 100dvh;
+}
+
+.is-compact-toolbar :is(.eva-pb-page-menu, .eva-pb-layout-popover) {
+  inset-inline: 8px auto;
+  max-width: calc(100% - 16px);
+  transform-origin: top left;
+}
+
+.eva-pb-toolbar-more {
+  box-sizing: border-box;
+  display: inline-flex;
+  grid-column: 3;
+  height: 34px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: 1px solid var(--eva-border);
+  border-radius: var(--eva-radius);
+  background: var(--eva-surface);
+  color: var(--eva-text-sub);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.eva-pb-toolbar-more > i {
+  font-size: 16px;
+}
+
+.eva-pb-toolbar-more:is(:hover, [aria-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--eva-primary) 32%, var(--eva-border));
+  background: var(--eva-primary-050);
+  color: var(--eva-primary-600);
+}
+
+.eva-pb-toolbar-backdrop {
+  position: absolute;
+  z-index: 81;
+  inset: var(--eva-pb-toolbar-height) 0 0;
+}
+
+.eva-pb-toolbar-popover {
+  position: absolute;
+  z-index: 82;
+  inset-block-start: calc(var(--eva-pb-toolbar-height) + 6px);
+  inset-inline-end: 8px;
+  box-sizing: border-box;
+  width: min(296px, calc(100% - 16px));
+  max-height: calc(100% - var(--eva-pb-toolbar-height) - 14px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border: 1px solid var(--eva-border);
+  border-radius: var(--eva-radius-lg);
+  background: var(--eva-surface);
+  box-shadow: var(--eva-shadow-menu);
+  transform-origin: top right;
+}
+
+.eva-pb-toolbar-options {
+  display: grid;
+  gap: 6px;
+}
+
+.eva-pb-toolbar-options .eva-pb-toolbar-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 144px);
+  align-items: center;
+  gap: 8px;
+}
+
+.eva-pb-toolbar-options .eva-pb-toolbar-label {
+  display: block;
+  padding-inline-start: 4px;
+  color: var(--eva-text-sub);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.eva-pb-toolbar-options .eva-pb-divider {
+  display: none;
+}
+
+.eva-pb-toolbar-options :is(.eva-pb-role-picker, .eva-pb-opacity) {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.eva-pb-toolbar-options .eva-pb-devices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.eva-pb-toolbar-options .eva-pb-devices button {
+  width: 100%;
+}
+
+.eva-pb-toolbar-actions.eva-pb-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 4px;
+  margin: 8px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--eva-border);
+}
+
+.eva-pb-toolbar-actions.eva-pb-actions :is(button, a) {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--eva-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  font-size: 12px;
+  transform: none;
+}
+
+.eva-pb-toolbar-actions.eva-pb-actions :is(button, a):is(:hover, :focus-visible) {
+  background: var(--eva-soft);
+  box-shadow: none;
+  transform: none;
+}
+
+.eva-pb-toolbar-actions :is(button, a) > i {
+  flex: none;
+  font-size: 15px;
+}
+
+.eva-pb-toolbar-actions :is(button, a) > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eva-pb-toolbar-more:focus-visible,
+.eva-pb-toolbar-actions.eva-pb-actions :is(button, a):focus-visible {
+  outline: 1px solid var(--eva-primary);
   outline-offset: -2px;
 }
 

@@ -8,6 +8,7 @@
   var previewRoleOptions = runtime.previewRoleOptions;
   var storedPreviewRole = runtime.storedPreviewRole;
   var genMenuAddId = runtime.genMenuAddId;
+  var compactPanelViewport = window.matchMedia('(max-width: 782px), (max-width: 1024px) and (pointer: coarse)');
   runtime.state = {
     components: {
       'eva-confirm': window.EvaUI.Confirm
@@ -53,6 +54,8 @@
         activePage: '',
         slotItemDrag: null,
         pageMenuOpen: false,
+        toolbarTargetsReady: false,
+        toolbarMoreOpen: false,
         layoutPickerOpen: false,
         layoutAxis: 'row',
         layoutSlot: '',
@@ -70,6 +73,8 @@
         previewSeq: 0,
         leftCollapsed: false,
         rightCollapsed: false,
+        compactPanels: compactPanelViewport.matches,
+        compactPanel: '',
         pageBlocksCollapsed: true,
         panelOpacity: storedPanelOpacity(),
         panelOpacityOptions: [{
@@ -222,6 +227,14 @@
       };
     },
     computed: {
+
+      leftPanelCollapsed: function () {
+        return this.compactPanels ? this.canvasMode === 'preview' || this.compactPanel !== 'left' : this.leftCollapsed;
+      },
+
+      rightPanelCollapsed: function () {
+        return this.compactPanels ? this.canvasMode === 'preview' || this.compactPanel !== 'right' : this.rightCollapsed;
+      },
 
       historyOptionId: function () {
         var group = (cfg.saveGroups || []).find(function (entry) {
@@ -381,7 +394,10 @@
     },
 
     mounted: function () {
+      // 手机工具浮层的目标节点要先挂载，桌面和手机才能共用同一套控件。
+      this.toolbarTargetsReady = true;
       this.registerMenuSave();
+      compactPanelViewport.addEventListener('change', this.syncCompactPanels);
       this.initPointerHandlers();
       this.bindPointerEvents();
       this.bindPreviewEvents();
@@ -394,6 +410,7 @@
     },
 
     beforeUnmount: function () {
+      compactPanelViewport.removeEventListener('change', this.syncCompactPanels);
       if (this.shellControls) {
         this.shellControls.setSettingsHost(this.$refs.pbRoot, false);
       }
@@ -443,7 +460,7 @@
         }
       },
 
-      leftCollapsed: function (value) {
+      leftPanelCollapsed: function (value) {
         if (value) {
           this.closeMenuLocations(false);
           this.closeMenuActions(false);

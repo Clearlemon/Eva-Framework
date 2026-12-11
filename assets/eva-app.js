@@ -96,11 +96,8 @@
         return item ? { id: id, label: item.label, icon: item.icon, closable: closable !== false } : null;
       }
 
-      var first = menu.length ? menu[0] : null;
-      // CSF 风格的父分区只是二级菜单的壳、没有自己的字段：默认页落到它的第一个子项，而不是一张空白页。
-      if (first && first.children && first.children.length && !sections.some(function (s) { return s.id === first.id; })) {
-        first = first.children[0];
-      }
+      var first = menu[0] || null;
+      first = firstChildPage(first) || first;
       var savedWorkspace = readWorkspaceState();
       var sidebarMode = Vue.ref(savedWorkspace.sidebarMode === 'management' && managementMenu.length ? 'management' : 'settings');
       function toggleSidebarMode() { sidebarMode.value = sidebarMode.value === 'settings' ? 'management' : 'settings'; }
@@ -129,7 +126,7 @@
         });
       }
 
-      // 保存每个可展开一级菜单的展开状态，key 为菜单 id。
+      // 桌面侧栏和行内标题分组保留各自的展开记录。
       var openMenus = Vue.reactive(savedWorkspace.openMenus && typeof savedWorkspace.openMenus === 'object' ? savedWorkspace.openMenus : {});
       // Caption groups start open and then reuse the saved per-group fold state.
       menu.forEach(function (item) {
@@ -137,6 +134,26 @@
           openMenus[item.id] = true;
         }
       });
+      // 手机底栏跟随当前分区，也允许临时展开另一组以便跳转。
+      var mobileMenuViewport = window.matchMedia('(max-width: 782px)');
+      var mobileMenuLayout = Vue.ref(mobileMenuViewport.matches);
+      var mobileMenuOverride = Vue.ref(null);
+      var mobileSubmenuId = Vue.computed(function () {
+        if (mobileMenuOverride.value !== null) return mobileMenuOverride.value;
+        var group = menu.find(function (item) {
+          return item.menu_style !== 'heading' && hasChildren(item) &&
+            (item.id === active.value || item.children.some(function (child) { return child.id === active.value; }));
+        });
+        return group ? group.id : '';
+      });
+      function syncMobileMenuLayout(event) {
+        mobileMenuLayout.value = event.matches;
+        mobileMenuOverride.value = null;
+      }
+      Vue.onMounted(function () { mobileMenuViewport.addEventListener('change', syncMobileMenuLayout); });
+      Vue.onBeforeUnmount(function () { mobileMenuViewport.removeEventListener('change', syncMobileMenuLayout); });
+      Vue.watch(active, function () { mobileMenuOverride.value = null; });
+
       // 指南左栏目录的分组折叠状态，key 为分组 id；没记录过的一律算展开。
       var openGuideGroups = Vue.reactive(savedWorkspace.guideGroups && typeof savedWorkspace.guideGroups === 'object' ? savedWorkspace.guideGroups : {});
       function persistWorkspaceState() {
@@ -334,8 +351,20 @@
       function hasChildren(m) {
         return !!(m.children && m.children.length);
       }
-      function isOpen(id) {
-        return !!openMenus[id];
+
+      // 只有分组用途的父菜单，从第一项进入实际设置页面。
+      function firstChildPage(item) {
+        if (!item || !hasChildren(item) || sections.some(function (section) {
+          return section.id === item.id && (section.fields || []).length;
+        })) {
+          return null;
+        }
+        return item.children[0];
+      }
+      function isOpen(item) {
+        return mobileMenuLayout.value && item.menu_style !== 'heading'
+          ? mobileSubmenuId.value === item.id
+          : !!openMenus[item.id];
       }
 
       var currentTitle = Vue.computed(function () {
@@ -356,12 +385,21 @@
         }
       }
 
-      // 点一级项：有子菜单则展开/收起，否则直接打开
+      // 已在第一个子页面时，点击父菜单可收起或重新展开这一组。
       function onMenuClick(m) {
-        if (hasChildren(m)) {
-          openMenus[m.id] = !openMenus[m.id];
-        } else {
+        if (!hasChildren(m)) {
           openMenu(m.id);
+          return;
+        }
+
+        var child = m.menu_style === 'heading' ? null : firstChildPage(m);
+        if (child && active.value !== child.id) {
+          if (!mobileMenuLayout.value) openMenus[m.id] = true;
+          openMenu(child.id);
+        } else if (mobileMenuLayout.value && m.menu_style !== 'heading') {
+          mobileMenuOverride.value = isOpen(m) ? '' : m.id;
+        } else {
+          openMenus[m.id] = !isOpen(m);
         }
       }
 
@@ -381,6 +419,7 @@
       function selectTab(id, item) {
         suppressDependencyAnimationOnce();
         var m = item || findMenuItem(id);
+        mobileMenuOverride.value = null;
         sidebarMode.value = m && m.section === id ? 'management' : 'settings';
         activeTab.value = id;
         active.value = id;

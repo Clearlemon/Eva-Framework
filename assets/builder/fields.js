@@ -11,7 +11,7 @@
     select: function (uid) {
       this.selectedStructureId = '';
       this.selectedUid = uid;
-      this.queuePreview(0);
+      this.postPreviewHtml({});
     },
 
     selectSlot: function (id) {
@@ -329,16 +329,18 @@
     quickPanelStyle: function () {
       var rect = this.quickSettings.rect;
       var menu = !this.quickSettings.field;
-      var width = Math.min(menu ? 176 : 174, window.innerWidth - 16);
+      var width = Math.min(menu ? 132 : 174, window.innerWidth - 16);
       var below = window.innerHeight - rect.top - rect.height - 14;
       var above = rect.top - 14;
-      var upwards = below < (menu ? 42 + this.quickFields().length * 30 : 68) && above > below;
+      var upwards = below < (menu ? 10 + this.quickFields().length * 26 : 68) && above > below;
       return {
         left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px',
         width: width + 'px',
         top: upwards ? 'auto' : rect.top + rect.height + 6 + 'px',
         bottom: upwards ? window.innerHeight - rect.top + 6 + 'px' : 'auto',
-        maxHeight: Math.max(0, upwards ? above : below) + 'px'
+        maxHeight: Math.max(0, upwards ? above : below) + 'px',
+        transformOrigin: upwards ? 'bottom left' : 'top left',
+        '--eva-pb-popover-slide': upwards ? '5px' : '-5px'
       };
     },
 
