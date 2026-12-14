@@ -27,7 +27,7 @@
     },
 
     setCanvasMode: function (mode) {
-      this.closeToolbarMore();
+      this.closeToolbarPopovers();
       var changed = mode !== this.canvasMode;
       if (mode === 'preview') {
         if (changed) {
@@ -45,7 +45,6 @@
       if (!changed) {
         return;
       }
-      this.closeLayoutPicker();
       this.onModuleDragEnd();
       this.onWidgetDragEnd();
       this.canvasMode = mode;

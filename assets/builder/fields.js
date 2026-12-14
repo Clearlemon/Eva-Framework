@@ -43,9 +43,18 @@
       this.postPreviewHtml({});
     },
 
+    toggleSlot: function (id) {
+      if (this.currentSlotId() === id && !this.slotCollapsed) {
+        this.slotCollapsed = true;
+        return;
+      }
+      this.selectSlot(id);
+    },
+
     selectSlot: function (id) {
       this.selectedUid = '';
       this.selectedStructureId = '';
+      this.slotCollapsed = false;
       this.activeSlot = id;
       this.postPreviewHtml({});
       this.locatePreviewTarget('slot', id);
@@ -105,7 +114,7 @@
     // 功能：按 slot 汇总当前页面上的模块，供右侧面板展示。
     slotGroups: function () {
       var value = this.usesSlots() ? this.builderValue() : { slots: { main: this.items() } };
-      var activeSlot = this.currentSlotId();
+      var expandedSlot = this.slotCollapsed ? '' : this.currentSlotId();
       var slots = this.slots();
       // 已有独立可展开栏位的布局，不在父栏位里重复列为一条组件。
       var representedLayouts = new Set(slots.flatMap(function (slot) { return slot.owners; }));
@@ -118,7 +127,7 @@
           id: slot.id,
           label: slot.label,
           depth: slot.owners.length,
-          active: slot.id === activeSlot,
+          active: slot.id === expandedSlot,
           items: items,
           visibleItems: items.filter(function (item) { return !representedLayouts.has(item.uid); }),
           layout: ownerIndex < 0 ? null : Object.assign({ index: ownerIndex, count: siblings.length }, owner)
@@ -313,6 +322,7 @@
     quickInlineField: function () {
       var field = this.quickActiveField();
       if (!field || quickFieldControls[field.type].picker) return null;
+      if (field.type === 'spinner') return Object.assign({}, field, { size: 'small' });
       if (field.type === 'media' || field.type === 'upload') return Object.assign({}, field, { show_drop: false });
       if (field.type === 'image_select') return Object.assign({}, field, { columns: 2 });
       return field;

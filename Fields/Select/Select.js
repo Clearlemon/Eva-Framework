@@ -9,9 +9,11 @@
  * - `options`：选项表，支持数组、键值对象、分组对象。
  * - `placeholder`：未选择时的占位文案。
  * - `searchable`：是否启用下拉内搜索；未指定时由 eva-select 根据选项数量自动判断。
+ * - `group_buttons`：多个命名分组选项可通过按钮切换，搜索作用于当前分组。
  * - `empty_message`：搜索无结果时显示的空状态文案。
  * - `multiple`：是否多选；`sortable`：多选值是否允许拖拽排序。
  * - `ajax`：true 时启用远程查找；配合 `source` 可选择 posts / terms / users / menus / sidebars。
+ * - `all_option`：文章和分类法资源选择器的「全部」选项文案，保存值为 all。
  * - `variant`：设为 relationship 时使用左右双栏选择界面，并自动启用 multiple。
  * - 旧的 ajax_select / post_selector / term_selector / user_selector / relationship / nav_menu / sidebar
  *   会在这里转换为 select 配置，仅作为向后兼容入口。
@@ -99,6 +101,7 @@
     template: [
       '<component v-if="isRemote && remoteComponent" :is="remoteComponent" :field="normalizedField" :model-value="modelValue" @update:model-value="$emit(\'update:modelValue\', $event)"></component>',
       '<eva-select v-else :options="normalizedField.options" :placeholder="normalizedField.placeholder || t(\'please_select\')"',
+      ' :group-buttons="normalizedField.group_buttons"',
       ' v-bind="normalizedField.attributes || {}"',
       ' :searchable="normalizedField.searchable"',
       ' :empty-message="normalizedField.empty_message"',

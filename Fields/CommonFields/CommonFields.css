@@ -101,3 +101,18 @@
   max-width: 100%;
   grid-template-columns: 34px minmax(0, 130px) 34px;
 }
+
+.eva-spinner.is-small:not(.is-vertical) {
+  height: 28px;
+}
+
+.eva-spinner.is-small .eva-spin-value input[type="number"] {
+  min-height: 0;
+  appearance: textfield;
+}
+
+.eva-spinner.is-small .eva-spin-value input[type="number"]::-webkit-inner-spin-button,
+.eva-spinner.is-small .eva-spin-value input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}

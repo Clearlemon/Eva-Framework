@@ -31,7 +31,7 @@
       }
     },
     template: [
-      "<div class=\"eva-spinner\" :class=\"{'is-vertical':field.vertical,'is-compact':field.compact,'is-disabled':field.disabled}\">",
+      "<div class=\"eva-spinner\" :class=\"{'is-vertical':field.vertical,'is-compact':field.compact,'is-small':field.size==='small','is-disabled':field.disabled}\">",
       "<button type=\"button\" class=\"eva-spin-minus\" :disabled=\"field.disabled\" @click=\"set(num-step)\">",
       "<i class=\"ri-subtract-line\">",
       "</i>",

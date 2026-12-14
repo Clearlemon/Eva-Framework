@@ -182,6 +182,8 @@ if (! class_exists('Eva')) {
          *
          * @param string $type 模块类型标识。
          * @param array  $args label/icon/group/fields/toolbar_fields/toolbar_fields_enabled/render(callable)。
+         *                     preview_placeholder 指定无内容时的布局示意样式。
+         *                     preview_values 可显式提供预览专用值，不写入新实例。
          * @return void
          */
         public static function createBuilderModule($type, $args = [])
@@ -550,6 +552,12 @@ if (! class_exists('Eva')) {
                 ];
                 if (isset($module['preview']) && is_string($module['preview'])) {
                     $out[$type]['preview'] = $module['preview'];
+                }
+                if (isset($module['preview_placeholder']) && is_string($module['preview_placeholder'])) {
+                    $out[$type]['preview_placeholder'] = sanitize_key($module['preview_placeholder']);
+                }
+                if (isset($module['preview_values']) && is_array($module['preview_values'])) {
+                    $out[$type]['preview_values'] = $module['preview_values'];
                 }
                 if (isset($module['toolbar_fields']) && is_array($module['toolbar_fields'])) {
                     $out[$type]['toolbar_fields'] = array_values(array_filter($module['toolbar_fields'], 'is_string'));
@@ -2750,7 +2758,7 @@ if (! class_exists('Eva')) {
         {
             $groups = [
                 'builder' => [
-                    'runtime', 'state', 'history', 'motion', 'shell', 'preview',
+                    'runtime', 'state', 'history', 'motion', 'shell', 'preview', 'library-preview',
                     'widgets', 'menu-data', 'menu-actions', 'menu-items', 'menu-drag',
                     'menu-panels', 'menu-resources', 'layout', 'modules', 'drag', 'fields', 'template',
                 ],

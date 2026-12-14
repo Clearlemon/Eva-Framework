@@ -8,6 +8,7 @@
       runtime.motion,
       runtime.shell,
       runtime.preview,
+      runtime.libraryPreview,
       runtime.widgets,
       runtime.menuData,
       runtime.menuActions,

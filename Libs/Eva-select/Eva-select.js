@@ -15,6 +15,7 @@
  * - 数组：`['a', 'b']` 或 `[{ value: 'a', label: 'A', disabled: true, icon: 'ri-layout-line' }]`。
  * - 对象：`{ a: 'A', b: 'B' }`。
  * - 分组对象：`{ 分组名: { a: 'A', b: 'B' } }`，兼容 CSF optgroup 写法。
+ * - `group-buttons`：多个具名组选项可通过按钮切换，搜索仅筛选当前组。
  *
  * 样式：
  * - 样式见同目录 `eva-select.css`，本文件只负责组件逻辑与模板。
@@ -44,12 +45,12 @@
 
   window.EvaUI.Select = {
     mixins: [window.EvaFloatingPanel],
-    props: ['motion', 'modelValue', 'options', 'placeholder', 'searchable', 'emptyMessage', 'multiple', 'sortable', 'disabled', 'panelClass'],
+    props: ['motion', 'modelValue', 'options', 'placeholder', 'searchable', 'emptyMessage', 'multiple', 'sortable', 'disabled', 'panelClass', 'groupButtons'],
     emits: ['update:modelValue'],
     // 功能：初始化组件响应式状态与对外数据。
     data: function () {
       // active 是过滤后 flatItems 的全局序号；面板定位由共用 mixin 管理。
-      return { open: false, active: -1, query: '', dragIndex: null };
+      return { open: false, active: -1, activeGroupIndex: 0, query: '', dragIndex: null };
     },
     computed: {
       // 归一化为分组：[{ label: 组名|null, items: [{value,label}] }]。
@@ -77,6 +78,12 @@
         }
         return out;
       },
+      activeOptionGroup: function () {
+        if (!this.groupButtons || this.groups.length < 2 || this.groups.some(function (group) { return !group.label; })) {
+          return null;
+        }
+        return this.groups[this.activeGroupIndex] || this.groups[0];
+      },
       // 功能：处理 all Items 相关逻辑。
       allItems: function () {
         var out = [];
@@ -88,7 +95,8 @@
         var q = (this.query || '').trim().toLowerCase();
         var idx = 0;
         var out = [];
-        this.groups.forEach(function (g) {
+        var groups = this.activeOptionGroup ? [this.activeOptionGroup] : this.groups;
+        groups.forEach(function (g) {
           var its = [];
           g.items.forEach(function (it) {
             if (q && String(it.label).toLowerCase().indexOf(q) === -1) { return; }
@@ -164,8 +172,8 @@
       active: function () {
         var self = this;
         this.$nextTick(function () {
-          if (!self.$refs.panel) { return; }
-          var el = self.$refs.panel.querySelector('.eva-select-option.is-active');
+          if (!self.$refs.menu) { return; }
+          var el = self.$refs.menu.querySelector('.eva-select-option.is-active');
           if (el && el.scrollIntoView) { el.scrollIntoView({ block: 'nearest' }); }
         });
       }
@@ -173,14 +181,26 @@
     methods: {
       // 功能：切换 toggle 状态。
       toggle: function () { if (this.disabled) { return; } this.open ? this.close() : this.openMenu(); },
+      highlightCurrentOption: function () {
+        var selected = this.flatItems.findIndex(this.isSelected);
+        this.active = selected >= 0 ? selected : this.flatItems.length ? 0 : -1;
+      },
+      selectGroup: function (index) {
+        if (this.groups[index] === this.activeOptionGroup) { return; }
+        this.activeGroupIndex = index;
+        this.highlightCurrentOption();
+      },
       // 打开面板时同步当前选中项为 active，并绑定捕获阶段的外部点击监听。
       openMenu: function () {
         if (this.disabled) { return; }
         this.open = true;
         this.query = '';
         var self = this;
-        this.active = this.allItems.findIndex(function (it) { return self.selectedValues.indexOf(String(it.value)) !== -1; });
-        if (this.active < 0) { this.active = this.allItems.length ? 0 : -1; }
+        if (this.activeOptionGroup && !this.activeOptionGroup.items.some(this.isSelected)) {
+          var selectedGroup = this.groups.findIndex(function (group) { return group.items.some(self.isSelected); });
+          if (selectedGroup >= 0) { this.activeGroupIndex = selectedGroup; }
+        }
+        this.highlightCurrentOption();
         document.addEventListener('mousedown', this.onDocDown, true);
         this._selectDocument = this.$refs.trigger ? this.$refs.trigger.ownerDocument : document;
         if (this._selectDocument !== document) this._selectDocument.addEventListener('mousedown', this.onDocDown, true);
@@ -314,22 +334,29 @@
       '      <input ref="search" type="text" class="eva-select-search-input" v-model="query"',
       '             placeholder="搜索…" @keydown="onKey">',
       '    </div>',
-      '    <ul class="eva-select-menu" role="listbox" tabindex="-1">',
-      '      <template v-for="(g, gi) in filteredGroups" :key="\'g\' + gi">',
-      '        <li v-if="g.label" class="eva-select-group" role="presentation">{{ g.label }}</li>',
-      '        <li v-for="it in g.items" :key="it.value" class="eva-select-option" role="option"',
-      '            :class="{ \'is-selected\': isSelected(it), \'is-active\': it.i === active, \'is-disabled\': it.disabled }"',
-      '            :aria-selected="isSelected(it) ? \'true\' : \'false\'"',
-      '            :aria-disabled="it.disabled ? \'true\' : \'false\'"',
-      '            @mouseenter="active = it.i" @click="pick(it)">',
-      '          <i v-if="it.icon" class="eva-select-option-icon" :class="it.icon" aria-hidden="true"></i>',
-      '          <i v-else class="eva-select-check ri-check-line" aria-hidden="true"></i>',
-      '          <span>{{ it.label }}</span>',
-      '          <i v-if="it.icon && isSelected(it)" class="eva-select-check eva-select-option-check ri-check-line" aria-hidden="true"></i>',
-      '        </li>',
-      '      </template>',
-      '      <li v-if="!flatItems.length" class="eva-select-empty" role="presentation">{{ emptyMsg }}</li>',
-      '    </ul>',
+      '    <div v-if="activeOptionGroup" class="eva-select-group-buttons" role="group" :aria-label="ph">',
+      '      <button v-for="(group, index) in groups" :key="group.label" type="button" :aria-pressed="group === activeOptionGroup" @click="selectGroup(index)">{{ group.label }}</button>',
+      '    </div>',
+      '    <div class="eva-select-menu-viewport" :class="{ \'is-grouped\': activeOptionGroup }">',
+      '      <transition name="eva-select-group-list" type="animation" :css="!!activeOptionGroup" @before-enter="$event.inert = false" @before-leave="$event.inert = true">',
+      '        <ul :key="activeOptionGroup && activeOptionGroup.label" ref="menu" class="eva-select-menu" role="listbox" :tabindex="activeOptionGroup ? 0 : -1" :aria-label="activeOptionGroup && activeOptionGroup.label" @keydown="activeOptionGroup && onKey($event)">',
+      '          <template v-for="(g, gi) in filteredGroups" :key="\'g\' + gi">',
+      '            <li v-if="g.label && !activeOptionGroup" class="eva-select-group" role="presentation">{{ g.label }}</li>',
+      '            <li v-for="it in g.items" :key="it.value" class="eva-select-option" role="option"',
+      '                :class="{ \'is-selected\': isSelected(it), \'is-active\': it.i === active, \'is-disabled\': it.disabled }"',
+      '                :aria-selected="isSelected(it) ? \'true\' : \'false\'"',
+      '                :aria-disabled="it.disabled ? \'true\' : \'false\'"',
+      '                @mouseenter="active = it.i" @click="pick(it)">',
+      '              <i v-if="it.icon" class="eva-select-option-icon" :class="it.icon" aria-hidden="true"></i>',
+      '              <i v-else class="eva-select-check ri-check-line" aria-hidden="true"></i>',
+      '              <span>{{ it.label }}</span>',
+      '              <i v-if="it.icon && isSelected(it)" class="eva-select-check eva-select-option-check ri-check-line" aria-hidden="true"></i>',
+      '            </li>',
+      '          </template>',
+      '          <li v-if="!flatItems.length" class="eva-select-empty" role="presentation">{{ emptyMsg }}</li>',
+      '        </ul>',
+      '      </transition>',
+      '    </div>',
       '  </div>',
       '</transition>',
       '</div></teleport>',

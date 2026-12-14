@@ -71,12 +71,29 @@
         return this.field.multiple === true || this.field.multiple === 'true' || this.field.type === 'relationship';
       },
 
+      allOption: function () {
+        if (!this.field.all_option || this.returnItem || !['posts', 'terms'].includes(this.resource) ||
+            this.field.type === 'relationship' || this.field.variant === 'relationship') { return null; }
+        return { value: 'all', label: text(this.field.all_option), depth: 0 };
+      },
+
       values: function () {
         if (this.returnItem && this.modelValue && typeof this.modelValue === 'object') {
           var value = this.modelValue.value !== undefined ? this.modelValue.value : this.modelValue.id;
           return value === undefined || value === null || value === '' ? [] : [String(value)];
         }
-        return listValue(this.modelValue);
+        var values = listValue(this.modelValue);
+        if (!this.allOption) { return values; }
+        return values.includes('all') ? ['all'] : values.filter(function (value) { return value !== '0'; });
+      },
+
+      allSelected: function () {
+        return !!this.allOption && this.values[0] === 'all';
+      },
+
+      displayedSelection: function () {
+        if (this.allSelected) { return [this.allOption]; }
+        return this.allOption ? this.selected.filter(this.isSelected) : this.selected;
       },
 
       maxItems: function () {
@@ -84,7 +101,7 @@
       },
 
       limitReached: function () {
-        return this.isMultiple && this.maxItems > 0 && this.values.length >= this.maxItems;
+        return this.isMultiple && !this.allSelected && this.maxItems > 0 && this.values.length >= this.maxItems;
       },
 
       minChars: function () {
@@ -98,7 +115,7 @@
       },
 
       canSort: function () {
-        return this.isMultiple && this.field.sortable !== false;
+        return this.isMultiple && !this.allSelected && this.field.sortable !== false;
       },
 
       isTree: function () {
@@ -106,27 +123,31 @@
       },
 
       visibleItems: function () {
-        if (!this.isTree) { return this.items; }
-        var hiddenDepth = null;
-        var self = this;
-        return this.items.filter(function (item) {
-          if (hiddenDepth !== null && item.depth > hiddenDepth) { return false; }
-          hiddenDepth = self.collapsed[String(item.value)] ? item.depth : null;
-          return true;
-        });
+        var items = this.items;
+        if (this.isTree) {
+          var hiddenDepth = null;
+          var self = this;
+          items = items.filter(function (item) {
+            if (hiddenDepth !== null && item.depth > hiddenDepth) { return false; }
+            hiddenDepth = self.collapsed[String(item.value)] ? item.depth : null;
+            return true;
+          });
+        }
+        return this.allOption && !this.query.trim() ? [this.allOption].concat(items) : items;
       },
 
       triggerLabel: function () {
+        var selected = this.displayedSelection;
         if (this.isMultiple) {
-          return this.selected.length ? '' : text(this.field.placeholder || '请选择');
+          return selected.length ? '' : text(this.field.placeholder || '请选择');
         }
-        return this.selected[0] ? this.selected[0].label : this.values.length ? '#' + this.values[0] : text(this.field.placeholder || '请选择');
+        return selected[0] ? selected[0].label : this.values.length ? '#' + this.values[0] : text(this.field.placeholder || '请选择');
       }
     },
 
     mounted: function () {
       document.addEventListener('mousedown', this.onDocDown, true);
-      if (this.values.length) {
+      if (this.values.length && !this.allSelected) {
         this.fetchItems('', this.values.join(','));
       }
     },
@@ -174,10 +195,11 @@
 
       /** 先补齐已选项名称，再按零字符配置显示初始选项。 */
       loadInitialItems: async function () {
-        if (this.minChars === 0 && (!this.values.length || this.selected.length)) {
+        var include = this.allSelected ? '' : this.values.join(',');
+        if (this.minChars === 0 && (!include || this.displayedSelection.length)) {
           return this.fetchItems('', '');
         }
-        var lookup = this.fetchItems('', this.values.join(','));
+        var lookup = this.fetchItems('', include);
         var sequence = this._searchSeq;
         if (!lookup || this.minChars !== 0) {
           return lookup;
@@ -319,6 +341,12 @@
       },
 
       pick: function (item) {
+        if (this.allOption && item.value === 'all') {
+          this.selected = [];
+          this.$emit('update:modelValue', this.isMultiple ? [item.value] : item.value);
+          this.close();
+          return;
+        }
         if (this.isMultiple) {
           this.toggleValue(item);
           return;
@@ -330,7 +358,7 @@
 
       /** 多选项的添加和移除独立处理，继续遵守最大数量限制。 */
       toggleValue: function (item) {
-        var values = this.values.slice();
+        var values = this.allSelected ? [] : this.values.slice();
         var value = String(item.value);
         var index = values.indexOf(value);
         if (index === -1) {
@@ -338,7 +366,7 @@
             return;
           }
           values.push(value);
-          this.selected.push(item);
+          this.selected = this.allSelected ? [item] : this.displayedSelection.concat(item);
         } else {
           values.splice(index, 1);
           this.selected = this.selected.filter(function (entry) {
@@ -383,11 +411,11 @@
     template: [
       "<div class=\"eva-resource-select\" :class=\"{'is-open':open,'is-disabled':field.disabled,'is-multiple':isMultiple}\">",
       "<div class=\"eva-resource-trigger-wrap\">",
-      "<button type=\"button\" ref=\"trigger\" class=\"eva-resource-trigger\" :aria-expanded=\"open\" :disabled=\"field.disabled\" @click=\"openMenu\">",
-      "<span v-if=\"!isMultiple\" :class=\"{'is-placeholder':!selected.length && !values.length}\">{{triggerLabel}}</span>",
-      "<span v-else-if=\"!selected.length\" class=\"is-placeholder\">{{triggerLabel}}</span>",
+      "<button type=\"button\" ref=\"trigger\" class=\"eva-resource-trigger\" :aria-expanded=\"open\" :disabled=\"field.disabled\" @click=\"open ? close() : openMenu()\">",
+      "<span v-if=\"!isMultiple\" :class=\"{'is-placeholder':!displayedSelection.length && !values.length}\">{{triggerLabel}}</span>",
+      "<span v-else-if=\"!displayedSelection.length\" class=\"is-placeholder\">{{triggerLabel}}</span>",
       "<span v-else class=\"eva-resource-tags\">",
-      "<span v-for=\"(item,index) in selected\" :key=\"item.value\" class=\"eva-resource-tag\" :draggable=\"canSort\" @click.stop @dragstart=\"dragStart(index)\" @dragover.prevent @drop.stop=\"dropValue(index)\">",
+      "<span v-for=\"(item,index) in displayedSelection\" :key=\"item.value\" class=\"eva-resource-tag\" :draggable=\"canSort\" @dragstart=\"dragStart(index)\" @dragover.prevent @drop.stop=\"dropValue(index)\">",
       "<span>{{item.label}}</span>",
       "<i class=\"ri-close-line\" @click.stop=\"removeValue(item.value)\">",
       "</i>",
@@ -410,16 +438,16 @@
       "<input ref=\"search\" type=\"text\" v-model=\"query\" :placeholder=\"text(field.search_placeholder || field.searchPlaceholder || '输入关键词搜索…')\" @input=\"onInput\">",
       "</div>",
       "<transition v-bind=\"field.motion || { css: false }\">",
-      "<div key=\"hint\" v-if=\"query.trim().length < minChars && !items.length\" class=\"eva-resource-empty\">至少输入 {{minChars}} 个字符</div>",
+      "<div key=\"hint\" v-if=\"query.trim().length < minChars && !visibleItems.length\" class=\"eva-resource-empty\">至少输入 {{minChars}} 个字符</div>",
       "<div key=\"loading\" v-else-if=\"loading\" class=\"eva-resource-empty\">搜索中…</div>",
       "<div key=\"error\" v-else-if=\"error\" class=\"eva-resource-empty\">{{error}}</div>",
-      "<ul key=\"results\" v-else-if=\"items.length\" class=\"eva-resource-list\" :class=\"{'is-tree':isTree}\" :role=\"isTree ? 'tree' : 'listbox'\" :aria-multiselectable=\"isMultiple\">",
+      "<ul key=\"results\" v-else-if=\"visibleItems.length\" class=\"eva-resource-list\" :class=\"{'is-tree':isTree}\" :role=\"isTree ? 'tree' : 'listbox'\" :aria-multiselectable=\"isMultiple\">",
       "<transition-group v-bind=\"field.motion || { css: false }\" :appear=\"!!field.motion\">",
       "<li data-menu-motion-row v-for=\"item in visibleItems\" :key=\"item.value\" :class=\"{'is-selected':isSelected(item)}\" :style=\"isTree ? {paddingInlineStart:(8 + item.depth * 16)+'px'} : null\" :role=\"isTree ? 'treeitem' : 'option'\" :aria-level=\"isTree ? item.depth + 1 : undefined\" :aria-selected=\"isSelected(item)\" :aria-expanded=\"isTree && item.has_children ? !collapsed[String(item.value)] : undefined\" tabindex=\"0\" @click=\"pick(item)\" @keydown.enter.self.prevent=\"pick(item)\" @keydown.space.self.prevent=\"pick(item)\" @keydown.self=\"branchKey($event,item)\">",
       "<button v-if=\"isTree && item.has_children\" type=\"button\" class=\"eva-resource-branch\" :aria-label=\"(collapsed[String(item.value)] ? '展开' : '折叠') + item.label\" :aria-expanded=\"!collapsed[String(item.value)]\" @click.stop=\"toggleBranch(item)\"><i :class=\"collapsed[String(item.value)] ? 'ri-arrow-right-s-line' : 'ri-arrow-down-s-line'\" aria-hidden=\"true\"></i></button>",
       "<i v-else-if=\"isTree\" class=\"eva-resource-leaf\" aria-hidden=\"true\"></i>",
       "<strong>{{item.label}}</strong>",
-      "<span>{{item.meta || item.type || resource}}</span>",
+      "<span v-if=\"!allOption || item.value !== allOption.value\">{{item.meta || item.type || resource}}</span>",
       "</li>",
       "</transition-group>",
       "</ul>",

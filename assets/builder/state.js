@@ -44,6 +44,7 @@
         selectedUid: '',
         selectedStructureId: '',
         quickSettings: null,
+        libraryPreview: null,
         leftTab: 'components',
         rightTab: 'page',
         device: 'desktop',
@@ -52,6 +53,7 @@
         wordpressAdminUrl: (window.EvaFW || {}).adminUrl || '',
         activeSlot: '',
         activePage: '',
+        slotCollapsed: false,
         slotItemDrag: null,
         pageMenuOpen: false,
         toolbarTargetsReady: false,
@@ -234,6 +236,10 @@
 
       rightPanelCollapsed: function () {
         return this.compactPanels ? this.canvasMode === 'preview' || this.compactPanel !== 'right' : this.rightCollapsed;
+      },
+
+      slotAddOptions: function () {
+        return this.slotModuleOptions(this.currentSlotId());
       },
 
       pageBlockGroups: function () {
@@ -421,6 +427,7 @@
     },
 
     beforeUnmount: function () {
+      this.hideLibraryPreview();
       compactPanelViewport.removeEventListener('change', this.syncCompactPanels);
       if (this.shellControls) {
         this.shellControls.setSettingsHost(this.$refs.pbRoot, false);
@@ -473,6 +480,7 @@
 
       leftPanelCollapsed: function (value) {
         if (value) {
+          this.hideLibraryPreview();
           this.closeMenuLocations(false);
           this.closeMenuActions(false);
           this.closeMenuAddPanel(false);
@@ -526,7 +534,12 @@
         this.validateQuickSettings();
       },
 
+      activePage: function () {
+        this.slotCollapsed = false;
+      },
+
       activeSlot: function () {
+        this.slotCollapsed = false;
         this.finishSlotItemDrag();
         this.validateQuickSettings();
         // 区域选择只更新画布标记，滚动过程中保留原来的组件 DOM。

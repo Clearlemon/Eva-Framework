@@ -26,11 +26,29 @@
       });
     },
 
-    // 当前 Slot 的快捷新增沿用左侧组件库的可用模块。
-    slotModuleOptions: function () {
-      return this.componentModules().map(function (item) {
+    // 当前栏位的快捷新增共用组件库和布局选择器的预设。
+    slotModuleOptions: function (slotId) {
+      var components = this.componentModules().map(function (item) {
         return { value: item.type, label: this.tv(item.label), icon: item.icon };
       }, this);
+      var presets = this.usesSlots() ? this.layoutPresets(null) : [];
+      if (!presets.length) { return components; }
+
+      var slots = this.slots();
+      var layouts = presets.map(function (preset) {
+        return {
+          value: preset.type,
+          label: this.tv(this.moduleLabel(preset.type)),
+          icon: this.moduleIcon(preset.type),
+          disabled: !this.canPlaceLayout(preset.type, '', slotId, slots)
+        };
+      }, this);
+      var options = {};
+      if (components.length) {
+        options[this.tv({ zh: '组件', en: 'Components', ja: 'コンポーネント', ko: '구성 요소' })] = components;
+      }
+      options[this.tv({ zh: '分栏布局', en: 'Layouts', ja: 'レイアウト', ko: '레이아웃' })] = layouts;
+      return options;
     },
 
     moduleGroups: function () {

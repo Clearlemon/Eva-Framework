@@ -352,12 +352,29 @@ add_filter('option_' . $eva_demo_option_id, static function ($values) {
             'cd' => '成都',
             'wh' => '武汉',
         ]],
-        ['id' => 'select_grouped', 'type' => 'select', 'title' => '分组选项', 'desc' => 'options 可按地区或类型分组，适合层级较清晰的选项。', 'default' => 'sh', 'searchable' => true, 'placeholder' => '请选择地区', 'width' => 'full', 'options' => [
+        ['id' => 'select_grouped', 'type' => 'select', 'title' => '分组选项', 'desc' => 'options 可按地区或类型分组，适合层级较清晰的选项。', 'default' => 'sh', 'searchable' => true, 'placeholder' => '请选择地区', 'width' => '1/2', 'options' => [
             '华北' => ['bj' => '北京', 'tj' => '天津', 'sjz' => '石家庄'],
             '华东' => ['sh' => '上海', 'hz' => '杭州', 'nj' => '南京', 'su' => '苏州'],
             '华南' => ['gz' => '广州', 'sz' => '深圳', 'xm' => '厦门'],
             '西南' => ['cd' => '成都', 'cq' => '重庆', 'km' => '昆明'],
         ]],
+        [
+            'id' => 'select_group_buttons', 'type' => 'select', 'title' => '分组切换按钮',
+            'desc' => 'group_buttons = true，点击按钮切换分组，搜索跟随当前组。',
+            'default' => 'text', 'group_buttons' => true, 'searchable' => true, 'width' => '1/2',
+            'options' => [
+                '内容' => [
+                    ['value' => 'text', 'label' => '文本', 'icon' => 'ri-text'],
+                    ['value' => 'image', 'label' => '图片', 'icon' => 'ri-image-line'],
+                    ['value' => 'link', 'label' => '链接', 'icon' => 'ri-links-line'],
+                ],
+                '布局' => [
+                    ['value' => 'full', 'label' => '通栏', 'icon' => 'ri-layout-line'],
+                    ['value' => 'equal', 'label' => '等宽分栏', 'icon' => 'ri-layout-column-line'],
+                    ['value' => 'offset', 'label' => '宽窄分栏', 'icon' => 'ri-layout-column-line'],
+                ],
+            ],
+        ],
         ['id' => 'select_disabled', 'type' => 'select', 'title' => '禁用选项', 'desc' => '数组对象写法支持 disabled，禁用项会变淡且无法选中。', 'default' => 'pro', 'placeholder' => '请选择套餐', 'width' => 'full', 'options' => [
             ['value' => 'free', 'label' => '免费版'],
             ['value' => 'pro', 'label' => '专业版'],
@@ -374,6 +391,21 @@ add_filter('option_' . $eva_demo_option_id, static function ($values) {
         ['id' => 'ajax_select_post', 'type' => 'select', 'ajax' => true, 'source' => 'posts', 'title' => '文章查找', 'desc' => '输入关键词后通过 admin-ajax 搜索 post，保存文章 ID。', 'post_type' => 'post', 'placeholder' => '搜索并选择文章', 'search_placeholder' => '输入文章标题关键词…', 'width' => 'full'],
         ['id' => 'ajax_select_page', 'type' => 'select', 'ajax' => true, 'source' => 'posts', 'title' => '页面查找', 'desc' => '限制 post_type = page，适合选择落地页、协议页、帮助页。', 'post_type' => 'page', 'placeholder' => '搜索并选择页面', 'search_placeholder' => '输入页面标题关键词…', 'width' => 'full'],
         ['id' => 'ajax_select_content', 'type' => 'select', 'ajax' => true, 'source' => 'posts', 'title' => '文章 + 页面查找', 'desc' => 'post_type 可传数组，同时搜索 post 与 page。', 'post_type' => ['post', 'page'], 'placeholder' => '搜索文章或页面', 'search_placeholder' => '输入至少 2 个字符…', 'limit' => 15, 'width' => 'full'],
+        [
+            'id' => 'select_all_posts', 'type' => 'select', 'source' => 'posts', 'post_type' => 'post',
+            'title' => '文章范围', 'desc' => '通过 all_option 提供「全部文章」，选中时保存 all。',
+            'all_option' => '全部文章', 'min_chars' => 0, 'search_placeholder' => '搜索文章', 'default' => 'all', 'width' => '1/3',
+        ],
+        [
+            'id' => 'select_all_categories', 'type' => 'select', 'source' => 'terms', 'taxonomy' => 'category',
+            'title' => '分类范围', 'desc' => '在层级分类列表中提供「全部分类」。',
+            'all_option' => '全部分类', 'min_chars' => 0, 'search_placeholder' => '搜索分类', 'default' => 'all', 'width' => '1/3',
+        ],
+        [
+            'id' => 'select_all_tags', 'type' => 'select', 'source' => 'terms', 'taxonomy' => 'post_tag',
+            'title' => '标签范围', 'desc' => '在文章标签列表中提供「全部标签」。',
+            'all_option' => '全部标签', 'min_chars' => 0, 'search_placeholder' => '搜索标签', 'default' => 'all', 'width' => '1/3',
+        ],
         ['id' => 'ajax_select_multiple', 'type' => 'select', 'ajax' => true, 'source' => 'posts', 'multiple' => true, 'sortable' => true, 'title' => 'AJAX 多选 + 排序', 'desc' => 'AJAX 模式同样支持 multiple / sortable，适合配置相关文章、推荐页面等有顺序的内容列表。', 'post_type' => ['post', 'page'], 'placeholder' => '搜索并选择多个内容', 'search_placeholder' => '输入标题关键词…', 'limit' => 15, 'width' => 'full'],
         ['id' => 'select_source_terms', 'type' => 'select', 'ajax' => true, 'source' => 'terms', 'title' => '分类法数据源', 'desc' => 'Select 统一扩展：从分类法中 AJAX 搜索术语。', 'taxonomy' => 'category', 'multiple' => true, 'sortable' => true, 'width' => 'full'],
         ['id' => 'select_source_users', 'type' => 'select', 'ajax' => true, 'source' => 'users', 'title' => '用户数据源', 'desc' => 'Select 统一扩展：搜索用户并保存用户 ID。', 'multiple' => true, 'sortable' => true, 'width' => 'full'],
@@ -508,6 +540,16 @@ add_filter('option_' . $eva_demo_option_id, static function ($values) {
     'fields' => [
         ['id' => 'image_select_default', 'type' => 'image_select', 'title' => '默认卡片', 'desc' => '默认 16:9 缩略图、显示标题和描述、开启放大预览。', 'default' => 'card', 'columns' => 4, 'width' => '1/2', 'options' => eva_demo_image_select_options()],
         ['id' => 'image_select_compact', 'type' => 'image_select', 'title' => '简约模式', 'desc' => '隐藏选项标题和描述，只保留图片预览，适合空间较小的设置区。', 'default' => 'card', 'columns' => 4, 'preview_height' => 76, 'show_label' => false, 'show_desc' => false, 'zoom' => false, 'width' => '1/2', 'options' => eva_demo_image_select_options()],
+        [
+            'id' => 'image_select_two_columns', 'type' => 'image_select', 'title' => '两列卡片',
+            'desc' => 'columns = 2，适合侧栏或快捷浮层。', 'default' => 'card', 'columns' => 2,
+            'preview_height' => 76, 'show_desc' => false, 'width' => '1/2', 'options' => eva_demo_image_select_options(),
+        ],
+        [
+            'id' => 'image_select_three_columns', 'type' => 'image_select', 'title' => '三列卡片',
+            'desc' => 'columns = 3，对照同一组选项在三列中的排布。', 'default' => 'card', 'columns' => 3,
+            'preview_height' => 76, 'show_desc' => false, 'width' => '1/2', 'options' => eva_demo_image_select_options(),
+        ],
         ['id' => 'image_select_disabled', 'type' => 'image_select', 'title' => '禁用选项', 'desc' => '单个 option 可设置 disabled，字段本身也可设置 disabled。', 'default' => 'card', 'columns' => 4, 'width' => '1/2', 'options' => eva_demo_image_select_options(true)],
         ['id' => 'image_select_size', 'type' => 'image_select', 'title' => '自定义卡片大小', 'desc' => '用 size = small / medium / large 一键设定卡片尺寸（此处为 small）；无需手动算 columns，卡片按固定宽度自动换行。', 'default' => 'card', 'size' => 'small', 'width' => '1/2', 'options' => eva_demo_image_select_options()],
         ['id' => 'image_select_multiple', 'type' => 'image_select', 'title' => '多选 + 上限', 'desc' => 'multiple 开启多选、max=2 限制最多选 2 个；选中再点可取消，保存为数组。卡片支持方向键 ←→↑↓ 移动焦点、Enter/Space 选择。', 'default' => ['card', 'grid'], 'multiple' => true, 'max' => 2, 'columns' => 4, 'width' => '1/2', 'options' => eva_demo_image_select_options()],
@@ -772,8 +814,13 @@ require_once __DIR__ . '/demo-builder.php';
     'fields' => [
         ['id' => 'demo_spinner_basic', 'type' => 'spinner', 'title' => '基础步进', 'min' => 0, 'max' => 20, 'step' => 1, 'default' => 5, 'width' => '1/2'],
         ['id' => 'demo_spinner_unit', 'type' => 'spinner', 'title' => '带单位', 'min' => 8, 'max' => 72, 'step' => 2, 'unit' => 'px', 'default' => 16, 'width' => '1/2'],
-        ['id' => 'demo_spinner_compact', 'type' => 'spinner', 'title' => '紧凑样式', 'compact' => true, 'min' => 1, 'max' => 10, 'default' => 2, 'width' => '1/2'],
-        ['id' => 'demo_spinner_vertical', 'type' => 'spinner', 'title' => '垂直按钮', 'vertical' => true, 'min' => 0, 'max' => 100, 'step' => 5, 'default' => 25, 'width' => '1/2'],
+        ['id' => 'demo_spinner_compact', 'type' => 'spinner', 'title' => '紧凑样式', 'compact' => true, 'min' => 1, 'max' => 10, 'default' => 2, 'width' => '1/3'],
+        [
+            'id' => 'demo_spinner_small', 'type' => 'spinner', 'title' => '小尺寸步进器',
+            'desc' => 'size = small，水平步进器高度为 28 px。', 'size' => 'small',
+            'min' => 1, 'max' => 12, 'step' => 1, 'default' => 4, 'width' => '1/3',
+        ],
+        ['id' => 'demo_spinner_vertical', 'type' => 'spinner', 'title' => '垂直按钮', 'vertical' => true, 'min' => 0, 'max' => 100, 'step' => 5, 'default' => 25, 'width' => '1/3'],
         ['id' => 'demo_spinner_negative', 'type' => 'spinner', 'title' => '负值 + 小数步长', 'desc' => '允许负值并以 0.5 为步长，适合偏移量、温度和校准参数。', 'min' => -20, 'max' => 20, 'step' => 0.5, 'unit' => 'px', 'default' => -2.5, 'width' => 'full'],
         ['id' => 'demo_spinner_wrap', 'type' => 'spinner', 'title' => '循环步进', 'desc' => 'wrap = true：超过最大值回到最小值，低于最小值回到最大值。', 'wrap' => true, 'min' => 1, 'max' => 12, 'step' => 1, 'unit' => '月', 'default' => 12, 'width' => 'full'],
         ['id' => 'demo_spinner_percent', 'type' => 'spinner', 'title' => '百分比步进器', 'desc' => '以 5% 为步长调整比例。', 'min' => 0, 'max' => 100, 'step' => 5, 'unit' => '%', 'default' => 75, 'width' => '1/2'],

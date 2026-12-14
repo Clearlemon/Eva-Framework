@@ -82,6 +82,12 @@
       if (restoreFocus) this.$refs.toolbarMoreTrigger?.focus({ preventScroll: true });
     },
 
+    closeToolbarPopovers: function () {
+      this.pageMenuOpen = false;
+      this.closeLayoutPicker();
+      this.closeToolbarMore();
+    },
+
     // 功能：开始拖拽左右面板的尺寸分隔线或折叠图标。
     beginPanelResize: function (event, side, source) {
       if (this.compactPanels || !event || event.button !== undefined && event.button !== 0) {
@@ -178,7 +184,7 @@
       this.suppressToggleClick = false;
       this.compactPanels = event.matches;
       this.compactPanel = '';
-      this.closeToolbarMore();
+      this.closeToolbarPopovers();
     },
 
     setPanelCollapsed: function (side, collapsed) {
@@ -199,6 +205,7 @@
         this.suppressToggleClick = false;
         return;
       }
+      if (this.compactPanels) this.closeToolbarPopovers();
       var wasCollapsed = side === 'left' ? this.leftPanelCollapsed : this.rightPanelCollapsed;
       this.setPanelCollapsed(side, !wasCollapsed);
       if (this.compactPanels && wasCollapsed && event.detail === 0) {

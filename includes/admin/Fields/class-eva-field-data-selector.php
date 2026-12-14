@@ -15,6 +15,14 @@ class Data_Selector
         $variant = sanitize_key(isset($field['variant']) ? $field['variant'] : '');
         $multiple = ! empty($field['multiple']) || $type === 'relationship' || $variant === 'relationship';
         $raw = $multiple ? (is_array($value) ? $value : (($value === null || $value === '') ? [] : [$value])) : [$value];
+        // 已启用的内容选择器用单个标记保存全部资源，不展开为 ID 列表。
+        if (! empty($field['all_option']) && in_array('all', $raw, true)
+            && $type !== 'relationship' && $variant !== 'relationship'
+            && in_array(self::resource_for($type, $field), ['posts', 'terms'], true)
+            && ! in_array($field['return_item'] ?? null, [true, 'object'], true)
+            && ! in_array($field['returnItem'] ?? null, [true, 'object'], true)) {
+            return $multiple ? ['all'] : 'all';
+        }
         $out = [];
         foreach ($raw as $item) {
             $clean = self::sanitize_one($item, $type, $field);

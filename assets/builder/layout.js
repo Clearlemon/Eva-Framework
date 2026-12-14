@@ -11,9 +11,9 @@
       return module?.layout || null;
     },
 
-    layoutPresets() {
+    layoutPresets(axis = this.layoutAxis) {
       return Object.entries(this.registry())
-        .filter(([, module]) => module.layout && ['full', 'tabs', this.layoutAxis].includes(module.layout.axis))
+        .filter(([, module]) => module.layout && (axis === null || ['full', 'tabs', axis].includes(module.layout.axis)))
         .map(([type, module]) => ({ type, ...module.layout }));
     },
 
@@ -94,11 +94,11 @@
       return height + 1;
     },
 
-    canPlaceLayout(type, uid, slotId) {
+    canPlaceLayout(type, uid, slotId, slots) {
       const layout = this.layoutDefinition(type);
       if (!layout) return true;
       if (this.canvasMode !== 'edit' || !this.usesSlots()) return false;
-      const slot = this.slots().find(entry => entry.id === slotId);
+      const slot = (slots || this.slots()).find(entry => entry.id === slotId);
       if (!slot || slot.owners.includes(uid)) return false;
       const height = this.layoutHeight(type, uid, this.modelValue?.slots || {}, layout.maxDepth);
       return slot.owners.length + height <= layout.maxDepth;

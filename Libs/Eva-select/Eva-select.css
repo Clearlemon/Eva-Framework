@@ -163,12 +163,90 @@
   color: var(--eva-text-mute);
 }
 
+.eva-select-group-buttons {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin: 5px 6px 1px;
+  padding: 3px;
+  border-radius: var(--eva-radius);
+  background: var(--eva-soft);
+}
+
+.eva-select-group-buttons button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--eva-radius-sm, var(--eva-radius));
+  background: transparent;
+  color: var(--eva-text-sub);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.eva-select-group-buttons button:is(:hover, [aria-pressed="true"]) {
+  color: var(--eva-primary-600, var(--eva-primary));
+}
+
+.eva-select-group-buttons button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--eva-primary) 26%, transparent);
+  background: var(--eva-primary-050);
+}
+
+.eva-select-group-buttons button:focus-visible {
+  outline: 1px solid var(--eva-primary);
+  outline-offset: 1px;
+}
+
 .eva-select-menu {
   max-height: 240px;
   margin: 0;
   padding: 4px;
   overflow-y: auto;
   list-style: none;
+}
+
+.eva-select-menu-viewport {
+  display: contents;
+}
+
+.eva-select-menu-viewport.is-grouped {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .eva-select-group-list-enter-active {
+    animation: eva-select-group-list-enter 190ms cubic-bezier(.2, .7, .3, 1) both;
+  }
+
+  .eva-select-group-list-leave-active {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: var(--eva-surface);
+    pointer-events: none;
+    animation: eva-select-group-list-leave 130ms ease-out both;
+  }
+
+  @keyframes eva-select-group-list-enter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes eva-select-group-list-leave {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(-4px); }
+  }
 }
 
 /* 分组标题（optgroup） */
