@@ -38,6 +38,12 @@ class Rest extends \WP_REST_Controller
                 'preview_mode' => ['type' => 'string', 'enum' => ['edit', 'preview']],
             ]],
             'eva_fw_builder_widgets_get' => ['widgets', 'GET', [Builder\NativeWidgets::class, 'request_get'], 'edit_theme_options', []],
+            'eva_fw_builder_widget_settings' => ['widgets/settings', 'POST', [Builder\WidgetEditor::class, 'request_settings'], 'edit_theme_options', [
+                'operation' => ['type' => 'string', 'enum' => ['preview', 'save'], 'required' => true],
+                'preview_role' => $text, 'preview_post' => $id,
+                'widget' => $text + ['required' => true], 'area' => $text + ['required' => true],
+                'revision' => $text + ['required' => true], 'values' => $object + ['required' => true],
+            ]],
             'eva_fw_builder_widget_change' => ['widgets/assignment', 'POST', [Builder\WidgetEditor::class, 'request_change'], 'edit_theme_options', [
                 'operation' => ['type' => 'string', 'enum' => ['add', 'move', 'remove'], 'required' => true],
                 'area' => $text + ['required' => true], 'widget' => $text + ['required' => true], 'before' => $text,

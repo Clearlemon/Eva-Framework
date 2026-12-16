@@ -3,6 +3,7 @@
   'use strict';
   app.template = [
       '<div class="eva-admin" :class="[{ \'eva-dark\': dark, \'is-collapsed\': sidebarCollapsed, \'eva-font-jingnan\': uiFont === \'jingnan\' }, ui.rootClass || \'\']">',
+      '  <eva-toast :message="saveMsg" :type="saveType" @dismiss="dismissSave"></eva-toast>',
       '  <aside class="eva-sidebar">',
       '    <div class="eva-sb-logo">',
       '      <div class="eva-logo-box"><i class="ri-sparkling-2-fill"></i></div>',
@@ -64,8 +65,8 @@
       '      </transition>',
       '    </nav>',
       '    <div class="eva-sidebar-save">',
-      '      <div class="eva-savedock" v-show="isDirty || saveMsg">',
-      '        <button type="button" class="eva-savefab" :disabled="saving || !isDirty" @click="saveOptions"><i class="ri-save-3-line"></i><span>{{ saveMsg || t(\'save\') }}</span></button>',
+      '      <div class="eva-savedock" v-show="isDirty || saving">',
+      '        <button type="button" class="eva-savefab" :disabled="saving || !isDirty" :aria-busy="saving" :aria-label="t(\'save\')" @click="saveOptions"><i class="ri-save-3-line"></i><span>{{ saving ? \'保存中…\' : t(\'save\') }}</span></button>',
       '        <div v-if="ui.resetSection !== false || ui.resetAll !== false" class="eva-reset-wrap" @mouseleave="resetOpen = false">',
       '          <button type="button" class="eva-reset-btn" :disabled="saving" :title="t(\'restore_default\')" @click="resetOpen = !resetOpen"><i class="ri-arrow-go-back-line"></i></button>',
       '          <div class="eva-reset-menu" v-show="resetOpen">',

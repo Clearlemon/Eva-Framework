@@ -10,6 +10,7 @@
       runtime.preview,
       runtime.libraryPreview,
       runtime.widgets,
+      runtime.widgetDrag,
       runtime.menuData,
       runtime.menuActions,
       runtime.menuItems,

@@ -809,7 +809,7 @@
       var Dependency_Enter = fieldMotion.Dependency_Enter;
       var Dependency_Leave = fieldMotion.Dependency_Leave;
 
-      var optionsSave = window.EvaApp.saveOptions(cfg, optionId, model, savedSnapshot, manualSaves, fieldErrors, Clear_Field_Errors, Focus_First_Field_Error);
+      var optionsSave = window.EvaApp.saveOptions(cfg, optionId, model, savedSnapshot, manualSaves, fieldErrors, Clear_Field_Errors, Focus_First_Field_Error, isDirty);
       var saving = optionsSave.saving;
       var saveMsg = optionsSave.saveMsg;
       var saveOptions = optionsSave.saveOptions;
@@ -907,6 +907,8 @@
         isFlush: isFlush,
         saving: saving,
         saveMsg: saveMsg,
+        saveType: optionsSave.saveType,
+        dismissSave: optionsSave.dismissSave,
         saveOptions: saveOptions,
         isDirty: isDirty,
         discardChanges: discardChanges,
@@ -981,6 +983,9 @@
 
     // 注册 UI 库组件（Libs/）：供字段模板使用，如 <eva-select>
     // 注：eva-modal / eva-drawer 等其余库目前是骨架，实现后在此各加一行 app.component 注册即可。
+    if (window.EvaUI && window.EvaUI.Toast) {
+      app.component('eva-toast', window.EvaUI.Toast);
+    }
     if (window.EvaUI && window.EvaUI.Select) {
       app.component('eva-select', window.EvaUI.Select);
     }

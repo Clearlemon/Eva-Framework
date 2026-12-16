@@ -48,11 +48,6 @@
       this.closeLayoutPicker(true);
     },
 
-    layoutDragEnd() {
-      this.onModuleDragEnd();
-      this.closeLayoutPicker();
-    },
-
     /** 从当前页面的根 Slot 追踪分栏；组件和栏位仍使用原有的平铺保存结构。 */
     layoutSlots(roots, values) {
       const result = [];

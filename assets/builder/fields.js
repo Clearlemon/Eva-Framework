@@ -52,6 +52,7 @@
     },
 
     selectSlot: function (id) {
+      this.selectedWidgetId = '';
       this.selectedUid = '';
       this.selectedStructureId = '';
       this.slotCollapsed = false;
@@ -72,6 +73,7 @@
     },
 
     selectStructure: function (id, locate) {
+      this.selectedWidgetId = '';
       if (!this.fixedStructures().some(function (node) { return node.id === id; })) { return; }
       this.selectedUid = '';
       this.selectedStructureId = id;

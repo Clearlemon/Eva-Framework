@@ -251,6 +251,8 @@
     },
 
     /** 切换模块类型时同步动画、浮层、预览和按需加载。 */onModuleTabChanged: function (next, previous) {
+      this.hideLibraryPreview();
+      this.onWidgetDragEnd();
       if (this._menuMotionElements) {
         Array.from(this._menuMotionElements).forEach(function (el) {
           if (el.classList.contains('eva-pb-tab-content') && el._evaMenuMotion && el._evaMenuMotion.finish) {
@@ -273,8 +275,11 @@
       this.cancelMenuEditorDrag();
       this.sendPreviewMenuState();
       this.sendPreviewWidgetState();
-      if (this.moduleTab === 'widgets' && !this.widgetsLoaded) {
-        this.loadWidgets();
+      if (this.moduleTab === 'widgets') {
+        if (!this.widgetsLoaded) { this.loadWidgets(); }
+        else if (!this.selectedWidget()) { this.selectWidget('', false); }
+      } else if (previous === 'widgets') {
+        this.selectedWidgetId = '';
       }
     }
   };

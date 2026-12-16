@@ -722,7 +722,8 @@ if (! class_exists('Eva')) {
          * 创建小工具容器（对应 CSF::createWidget）。注册为 WP_Widget。
          *
          * @param string $id   唯一标识（widget id_base）。
-         * @param array  $args title / description / sections
+         * @param array  $args title / description / sections / preview_placeholder（构建器无实例时的预览布局）
+         *                     / render（可选，接收字段值、侧栏参数、实例编号，返回含标题的 HTML）
          * @return void
          */
         public static function createWidget($id, $args = [])
@@ -2759,7 +2760,7 @@ if (! class_exists('Eva')) {
             $groups = [
                 'builder' => [
                     'runtime', 'state', 'history', 'motion', 'shell', 'preview', 'library-preview',
-                    'widgets', 'menu-data', 'menu-actions', 'menu-items', 'menu-drag',
+                    'widgets', 'widget-drag', 'menu-data', 'menu-actions', 'menu-items', 'menu-drag',
                     'menu-panels', 'menu-resources', 'layout', 'modules', 'drag', 'fields', 'template',
                 ],
                 'app' => [

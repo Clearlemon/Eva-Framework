@@ -218,6 +218,13 @@
         }
         this._previewDocument = doc;
         this.previewReady = true;
+        if (this.canvasMode === 'edit') { this.syncCanvasWidgetAreas(doc); }
+        this.previewWidgetDrafts();
+        if (this._pendingWidgetSample) {
+          const { trigger, module } = this._pendingWidgetSample;
+          this._pendingWidgetSample = null;
+          this.showLibraryPreview(trigger, module);
+        }
         this.queuePreview(0);
         if (this.canvasMode === 'edit') {
           this.sendPreviewMenuState();
@@ -246,12 +253,7 @@
         return;
       }
       if (event.data.type === 'eva-builder-widget-area-select') {
-        if (this.widgetAreas.some(function (area) {
-          return area.id === event.data.area;
-        })) {
-          this.moduleTab = 'widgets';
-          this.widgetArea = event.data.area;
-        }
+        this.selectCanvasWidget(event.data.area, event.data.widget);
         return;
       }
       if (event.data.type === 'eva-builder-menu-location-select') {
@@ -367,7 +369,7 @@
         try {
           var current = frame && frame.contentDocument && frame.contentDocument.querySelector('[data-eva-builder-module="' + uid + '"]');
           if (current) {
-            if (!current.classList.contains('eva-builder-module-moving') && !current.querySelector('.eva-builder-slot-resizing, .eva-builder-preview-shortcuts')) {
+            if (!current.classList.contains('eva-builder-module-moving') && !current.querySelector('.eva-builder-slot-resizing, .eva-builder-preview-shortcuts, .eva-builder-insert-space')) {
               return current.outerHTML;
             }
             var stable = current.cloneNode(true);
@@ -375,7 +377,7 @@
             stable.querySelectorAll('.eva-builder-slot-resizing').forEach(function (slot) {
               slot.classList.remove('eva-builder-slot-resizing');
             });
-            stable.querySelectorAll('.eva-builder-preview-shortcuts').forEach(function (tools) { tools.remove(); });
+            stable.querySelectorAll('.eva-builder-preview-shortcuts, .eva-builder-insert-space').forEach(function (node) { node.remove(); });
             return stable.outerHTML;
           }
         } catch (error) {}
@@ -442,11 +444,13 @@
         active: !!active || !!this.draggingWidget,
         moduleType: this.draggingModule || '',
         uid: this.draggingUid || '',
+        moduleBefore: this.draggingSlot && this.draggingIndex >= 0 ? this.items(this.draggingSlot)[this.draggingIndex]?.uid || '' : '',
         slot: this.draggingSlot || '',
         index: Number.isInteger(this.draggingIndex) ? this.draggingIndex : -1,
         menuLocation: this.draggingMenuLocation || '',
         widgetDragging: !!this.draggingWidget,
-        widgetArea: this.draggingWidgetArea || ''
+        widgetArea: this.draggingWidgetArea || '',
+        widgetBefore: this.widgetDropBefore || ''
       }, window.location.origin);
     },
 
@@ -516,35 +520,40 @@
         var doc = frame.contentDocument;
         var node = doc && doc.elementFromPoint(x, y);
         var target = node && node.closest('[data-eva-builder-slot]');
-        var slot = target ? target.getAttribute('data-eva-builder-slot') : '';
-        if (!this.slots().some(function (entry) {
-          return entry.id === slot;
-        })) {
-          return null;
-        }
-        if (!this.canPlaceLayout(this.draggingModule, this.draggingUid, slot)) {
-          return null;
-        }
-        var items = this.builderValue().slots[slot] || [];
-        var modules = Array.from(target.querySelectorAll('[data-eva-builder-module]')).filter(function (module) {
-          return module.closest('[data-eva-builder-slot]') === target;
-        });
-        var index = items.length;
-        for (var i = 0; i < modules.length; i += 1) {
-          var uid = modules[i].getAttribute('data-eva-builder-module');
-          var at = items.findIndex(function (item) {
-            return item.uid === uid;
-          });
-          var bounds = modules[i].getBoundingClientRect();
-          if (at >= 0 && bounds.height && y < bounds.top + bounds.height / 2) {
-            index = at;
-            break;
+        if (!target) return null;
+        var marker = node.closest('[data-eva-module-insert]');
+        // 分栏贴着父组件边缘时仍可在整个分栏的前后插入。已显示的占位始终优先。
+        if (!marker) {
+          let child = target;
+          while (child?.classList.contains('eva-builder-layout-area')) {
+            const owner = child.closest('[data-eva-builder-module]');
+            const parent = owner?.closest('[data-eva-builder-slot]');
+            if (!parent) break;
+            const box = owner.getBoundingClientRect();
+            const edge = Math.min(8, box.height / 6);
+            if (y < box.top + edge || y >= box.bottom - edge) target = parent;
+            child = parent;
           }
         }
-        return {
-          slot: slot,
-          index: index
-        };
+        var slot = target ? target.getAttribute('data-eva-builder-slot') : '';
+        var slots = this.slots();
+        var entry = slots.find(function (item) { return item.id === slot; });
+        if (!entry || !this.canPlaceLayout(this.draggingModule, this.draggingUid, slot, slots)) return null;
+        var items = this.builderValue().slots[slot] || [];
+        // 进入已经让出的空位时直接沿用其索引。只读取本层直属模块，避免把内层组件算成外层兄弟。
+        var index = marker ? Number(marker.dataset.evaModuleInsert) : items.length;
+        if (!marker) {
+          for (var module of target.children) {
+            var uid = module.dataset.evaBuilderModule;
+            if (!uid) continue;
+            var bounds = module.getBoundingClientRect();
+            if (bounds.height && y < bounds.top + bounds.height / 2) {
+              var at = items.findIndex(function (item) { return item.uid === uid; });
+              if (at >= 0) { index = at; break; }
+            }
+          }
+        }
+        return this.moduleDropTarget(items, index, this.draggingUid, entry);
       } catch (error) {
         return null;
       }
@@ -614,14 +623,14 @@
 
     /** 绑定预览通信及拖动取消事件。 */bindPreviewEvents: function () {
       window.addEventListener('message', this.handlePreviewMessage);
-      document.addEventListener('keydown', this.cancelPreviewModuleDrag);
+      document.addEventListener('keydown', this.cancelPreviewModuleDrag, true);
       window.addEventListener('blur', this.cancelPreviewModuleDrag);
     },
 
     /** 解绑预览通信并结束拖拽状态。 */unbindPreviewEvents: function () {
       this.closeQuickSettings(false);
       window.removeEventListener('message', this.handlePreviewMessage);
-      document.removeEventListener('keydown', this.cancelPreviewModuleDrag);
+      document.removeEventListener('keydown', this.cancelPreviewModuleDrag, true);
       window.removeEventListener('blur', this.cancelPreviewModuleDrag);
       this.onModuleDragEnd();
       document.body.classList.remove('eva-pb-resizing');

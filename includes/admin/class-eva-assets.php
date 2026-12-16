@@ -33,6 +33,9 @@ class Assets
                 $walk($module['fields'] ?? []);
                 $walk($module['tabs'] ?? []);
             }
+            foreach (\Eva::get_widgets() as $widget) {
+                $walk($widget['sections'] ?? []);
+            }
             // Registered WP/Eva menu fields are rendered by the same components in Builder.
             foreach (\Eva\Framework\Builder\MenuFields::containers() as $container) { $walk($container['sections']); }
             // The Builder menu editor creates these fields dynamically.

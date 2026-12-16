@@ -108,8 +108,14 @@
         moduleTabDirection: 1,
         moduleTabAnimating: false,
         widgetAreas: [],
+        canvasWidgetAreas: null,
         availableWidgets: [],
         widgetArea: '',
+        selectedWidgetId: '',
+        widgetSchemas: {},
+        widgetDrafts: {},
+        widgetFieldError: '',
+        widgetFieldStatus: '',
         widgetsEditorUrl: '',
         widgetsLoading: false,
         widgetsLoaded: false,
@@ -118,6 +124,8 @@
         widgetsStatus: '',
         draggingWidget: null,
         draggingWidgetArea: '',
+        widgetDropBefore: '',
+        widgetListDrop: null,
         menuLocation: '',
         menuLocationDataOverride: null,
         menuEditor: null,
@@ -297,6 +305,18 @@
         }).length;
       },
 
+      pageWidgetAreas: function () {
+        if (this.canvasWidgetAreas) {
+          return this.widgetAreas.filter(area => this.canvasWidgetAreas.includes(area.id));
+        }
+        var slots = this.rootSlots().map(function (slot) { return slot.id; });
+        return this.widgetAreas.filter(function (area) { return !area.slot || slots.includes(area.slot); });
+      },
+
+      widgetPanelActive: function () {
+        return this.moduleTab === 'widgets' && !this.selectedUid && !this.selectedStructureId;
+      },
+
       menuSaveKey: function () {
         return 'builder-menu:' + (this.field.id || 'default');
       },
@@ -414,6 +434,7 @@
       // 手机工具浮层的目标节点要先挂载，桌面和手机才能共用同一套控件。
       this.toolbarTargetsReady = true;
       this.registerMenuSave();
+      this.registerWidgetSave();
       compactPanelViewport.addEventListener('change', this.syncCompactPanels);
       this.initPointerHandlers();
       this.bindPointerEvents();
@@ -427,6 +448,7 @@
     },
 
     beforeUnmount: function () {
+      this.onWidgetDragEnd();
       this.hideLibraryPreview();
       compactPanelViewport.removeEventListener('change', this.syncCompactPanels);
       if (this.shellControls) {
@@ -439,6 +461,7 @@
       this.closeMenuActions(false);
       this.finishSlotItemDrag();
       this._widgetsDisposed = true;
+      this.disposeWidgetEditor();
       this.unbindPointerEvents();
       this.cancelMenuRequests();
       this.unbindMouseEvents();
@@ -459,6 +482,15 @@
       moduleTab: "onModuleTabChanged",
 
       widgetArea: function () {
+        if (this.moduleTab === 'widgets' && !this.selectedWidget()) {
+          this.selectWidget('', false);
+        }
+        this.sendPreviewWidgetState();
+      },
+
+      selectedWidgetId: function () {
+        this.widgetFieldError = '';
+        this.widgetFieldStatus = '';
         this.sendPreviewWidgetState();
       },
 
@@ -531,10 +563,17 @@
       },
 
       selectedUid: function () {
+        if (this.selectedUid) { this.selectedWidgetId = ''; }
         this.validateQuickSettings();
       },
 
       activePage: function () {
+        this.onWidgetDragEnd();
+        this.hideLibraryPreview();
+        if (this.usesSlots()) { this.canvasWidgetAreas = []; }
+        this._pendingWidget = null;
+        this.widgetsStatus = '';
+        if (this.moduleTab === 'widgets' && this.widgetsLoaded) { this.rightTab = 'component'; }
         this.slotCollapsed = false;
       },
 

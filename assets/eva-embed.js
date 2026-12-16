@@ -311,6 +311,11 @@
 
         Vue.watch(model, function () {
           syncHidden();
+          // 步进器、媒体和开关没有原生输入事件，需要通知经典小工具页启用保存按钮。
+          if (payload.container === 'widget') {
+            var hidden = root.querySelector('[data-eva-embed-hidden]');
+            if (hidden) hidden.dispatchEvent(new Event('change', { bubbles: true }));
+          }
           reportDirty();
           reportChange();
         }, { deep: true });

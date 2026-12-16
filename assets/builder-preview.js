@@ -6,6 +6,7 @@
   var menuState = { active: false, location: '', dragging: false, target: '' };
   var selectedStructure = '';
   var widgetState = { active: false, area: '', dragging: false, target: '' };
+  var widgetMarker = null;
   var slotState = { active: '', dragging: false, target: '', index: -1, uid: '', labels: {} };
   var insertMarker = null;
   var slotMotions = new Map();
@@ -13,56 +14,40 @@
   var slotMotion = { duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' };
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // 指示线放到页面顶层，不占据插槽布局，避免鼠标命中位置因占位高度反复跳动。
-  function updateInsertMarker() {
-    var target = slotState.dragging && Array.from(document.querySelectorAll('[data-eva-builder-slot]')).find(function (node) {
-      return node.getAttribute('data-eva-builder-slot') === slotState.target;
-    });
-    if (!target || slotState.index < 0) {
-      if (insertMarker) { insertMarker.remove(); insertMarker = null; }
-      return;
+  // 组件和小工具共用插入占位。只在参照节点改变时移动它，避免重复触发进场效果。
+  function placeInsertSpace(marker, parent, anchor) {
+    if (!parent) {
+      if (marker) marker.remove();
+      return null;
     }
-    var modules = Array.from(target.querySelectorAll('[data-eva-builder-module]')).filter(function (node) {
-      return node.closest('[data-eva-builder-slot]') === target;
-    });
-    if (!modules.length) {
-      if (insertMarker) { insertMarker.remove(); insertMarker = null; }
-      return;
+    if (!marker) {
+      marker = document.createElement('div');
+      marker.className = 'eva-builder-insert-space';
+      marker.setAttribute('aria-hidden', 'true');
+      marker.textContent = '松开插入';
     }
-    var index = Math.min(slotState.index, modules.length);
-    var next = modules[index];
-    var previous = modules[index - 1];
-    var bounds = target.getBoundingClientRect();
-    var y = next ? next.getBoundingClientRect().top : previous.getBoundingClientRect().bottom;
-    if (next && previous) { y = (y + previous.getBoundingClientRect().bottom) / 2; }
-    if (!insertMarker) {
-      insertMarker = document.createElement('div');
-      insertMarker.className = 'eva-builder-insert-marker';
-      insertMarker.setAttribute('aria-hidden', 'true');
-      insertMarker.appendChild(document.createElement('span'));
-      document.body.appendChild(insertMarker);
+    if (marker.parentElement !== parent || marker.nextElementSibling !== anchor) {
+      parent.insertBefore(marker, anchor);
     }
-    var label = slotState.labels[slotState.target] || slotState.target;
-    var position = index === 0 ? '开头' : index === modules.length ? '末尾' : '此处';
-    insertMarker.firstElementChild.textContent = (slotState.uid ? '移到' : '添加到') + '「' + label + '」 · ' + position;
-    insertMarker.classList.toggle('is-first', index === 0);
-    insertMarker.style.left = bounds.left + 'px';
-    insertMarker.style.top = Math.max(3, Math.min(window.innerHeight - 3, y)) + 'px';
-    insertMarker.style.width = bounds.width + 'px';
+    return marker;
   }
 
-  window.addEventListener('resize', updateInsertMarker);
-  document.addEventListener('scroll', updateInsertMarker, true);
+  function updateInsertMarker() {
+    var slot = slotState.dragging && slotState.index >= 0 && slotState.target && ensureSlot(slotState.target);
+    var anchor = slot && slotState.before ? slotModule(slot, slotState.before) : null;
+    if (slot && slotState.before && !anchor) slot = null;
+    insertMarker = placeInsertSpace(insertMarker, slot, anchor);
+    if (insertMarker) insertMarker.dataset.evaModuleInsert = String(slotState.index);
+  }
+
   window.addEventListener('pagehide', function () {
     slotState.dragging = false;
     updateInsertMarker();
+    updateWidgetMarker(null);
     clearPreviewMotion();
-    window.removeEventListener('resize', updateInsertMarker);
-    document.removeEventListener('scroll', updateInsertMarker, true);
   });
   var appliedSlotHtml = new WeakMap();
   var modulePointer = null;
-  var moduleScrollFrame = 0;
   var suppressModuleClickUntil = 0;
   var previewLinkSelector = 'a[href], area[href], a[xlink\\:href]';
 
@@ -74,25 +59,19 @@
     var pointer = modulePointer;
     if (!pointer) { return; }
     modulePointer = null;
-    cancelAnimationFrame(moduleScrollFrame);
-    moduleScrollFrame = 0;
     if (pointer.active) { suppressModuleClickUntil = Date.now() + 500; }
     if (pointer.handle.hasPointerCapture(pointer.id)) { pointer.handle.releasePointerCapture(pointer.id); }
     if (notify && pointer.active) { postModulePointer(phase, pointer); }
   }
 
-  function scrollModulePointer() {
-    moduleScrollFrame = 0;
-    var pointer = modulePointer;
-    if (!pointer || !pointer.active) { return; }
-    var page = document.scrollingElement;
-    if (page && pointer.x >= 0 && pointer.x <= window.innerWidth) {
-      var delta = pointer.y < 56 ? -Math.min(20, (56 - pointer.y) / 3) : (pointer.y > window.innerHeight - 56 ? Math.min(20, (pointer.y - window.innerHeight + 56) / 3) : 0);
-      var top = page.scrollTop;
-      if (delta) { page.scrollTop += delta; }
-      if (page.scrollTop !== top) { postModulePointer('move', pointer); }
-    }
-    moduleScrollFrame = requestAnimationFrame(scrollModulePointer);
+  // 指针捕获期间部分浏览器仍把滚轮送到 iframe，交给外层与组件库共用同一套滚动逻辑。
+  function forwardModuleWheel(event) {
+    if (!modulePointer?.active || event.ctrlKey || event.metaKey || !event.deltaY) return;
+    event.preventDefault();
+    window.parent.postMessage({
+      type: 'eva-builder-module-drag', phase: 'wheel', uid: modulePointer.uid,
+      x: modulePointer.x, y: modulePointer.y, deltaMode: event.deltaMode, deltaY: event.deltaY
+    }, window.location.origin);
   }
 
   document.addEventListener('pointerdown', function (event) {
@@ -120,7 +99,6 @@
     var phase = pointer.active ? 'move' : 'start';
     pointer.active = true;
     postModulePointer(phase, pointer);
-    if (!moduleScrollFrame) { moduleScrollFrame = requestAnimationFrame(scrollModulePointer); }
   }, true);
 
   document.addEventListener('pointerup', function (event) {
@@ -144,7 +122,7 @@
 
   // 空区域始终显示名称；当前命中区域与真正投放使用同一套坐标判定。
   function updateSlots() {
-    var showSlotSelection = !slotState.dragging && !selectedStructure && !document.querySelector('.eva-builder-preview-module.is-selected');
+    var showSlotSelection = !slotState.dragging && !widgetState.dragging && !selectedStructure && !document.querySelector('.eva-builder-preview-module.is-selected');
     document.body.classList.toggle('eva-builder-module-dragging', slotState.dragging);
     document.querySelectorAll('[data-eva-builder-slot]').forEach(function (node) {
       var id = node.getAttribute('data-eva-builder-slot');
@@ -184,15 +162,43 @@
     document.querySelectorAll('[data-eva-menu-empty]').forEach(updateMenuLabel);
   });
 
+  // 在实际插入处为新卡片留出空间，不改动现有卡片的边框、阴影或实例数据。
+  function updateWidgetMarker(zone) {
+    var before = widgetState.before || '';
+    var anchor = zone && before ? zone.querySelector('[data-eva-widget-id="' + CSS.escape(before) + '"]') : null;
+    while (anchor && anchor.parentElement !== zone) anchor = anchor.parentElement;
+    if (before && !anchor) zone = null;
+    widgetMarker = placeInsertSpace(widgetMarker, zone, anchor);
+    if (widgetMarker) widgetMarker.dataset.evaWidgetInsert = before;
+  }
+
   function updateWidgetAreas() {
     document.body.classList.toggle('eva-builder-widget-mode', widgetState.active);
     document.body.classList.toggle('eva-builder-widget-dragging', widgetState.dragging);
+    var destination = null;
     document.querySelectorAll('[data-eva-widget-area]').forEach(function (node) {
       var id = node.getAttribute('data-eva-widget-area');
-      node.classList.toggle('eva-builder-widget-selected', widgetState.active && id === widgetState.area);
-      node.classList.toggle('eva-builder-widget-drop-target', widgetState.dragging && id === widgetState.target);
+      var active = widgetState.active && id === widgetState.area;
+      node.classList.toggle('eva-builder-widget-selected', active && !widgetState.dragging && !widgetState.widget);
+      var dropping = widgetState.dragging && id === widgetState.target;
+      if (dropping && !destination) destination = node;
+      node.classList.toggle('eva-builder-widget-drop-target', dropping);
       node.setAttribute('tabindex', widgetState.active ? '0' : '-1');
+      node.querySelectorAll('[data-eva-widget-id]').forEach(function (item) {
+        item.classList.toggle('eva-builder-widget-current', active && !widgetState.dragging && item.dataset.evaWidgetId === widgetState.widget);
+        item.tabIndex = widgetState.active ? 0 : -1;
+      });
     });
+    updateWidgetMarker(destination);
+  }
+
+  function selectWidget(event, area) {
+    cancelPreviewNavigation(event);
+    var item = event.target.closest('[data-eva-widget-id]');
+    widgetState.area = area.dataset.evaWidgetArea;
+    widgetState.widget = item ? item.dataset.evaWidgetId : '';
+    updateWidgetAreas();
+    window.parent.postMessage({ type: 'eva-builder-widget-area-select', area: widgetState.area, widget: widgetState.widget }, window.location.origin);
   }
 
   function updateStructures() {
@@ -540,9 +546,27 @@
   window.addEventListener('message', function (event) {
     if (event.origin !== window.location.origin || event.source !== window.parent || !event.data) { return; }
     if (event.data.type === 'eva-builder-preview-locate') {
+      if (event.data.kind === 'widget') {
+        var widget = document.querySelector('[data-eva-widget-id="' + CSS.escape(event.data.id) + '"]');
+        if (widget) {
+          revealLayoutArea(widget);
+          widget.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+        }
+        return;
+      }
       var target = event.data.kind === 'slot' ? ensureSlot(event.data.id) : findStructure(event.data.id);
       revealLayoutArea(target);
       locatePreviewTarget(target);
+      return;
+    }
+    if (event.data.type === 'eva-builder-widget-html') {
+      var data = event.data;
+      document.querySelectorAll('[data-eva-widget-id]').forEach(function (item) {
+        var area = item.closest('[data-eva-widget-area]');
+        if (!area || area.dataset.evaWidgetArea !== data.area || item.dataset.evaWidgetId !== data.widget) { return; }
+        item.innerHTML = data.html;
+        item.dispatchEvent(new CustomEvent('eva-builder-widget-updated', { bubbles: true }));
+      });
       return;
     }
     if (browsing && event.data.type !== 'eva-builder-preview-html') { return; }
@@ -564,20 +588,23 @@
       if (slotState.dragging) { clearPreviewMotion(); }
       slotState.target = slotState.dragging ? String(event.data.slot || '') : '';
       slotState.index = slotState.dragging && Number.isInteger(event.data.index) ? event.data.index : -1;
+      slotState.before = slotState.dragging ? String(event.data.moduleBefore || '') : '';
       slotState.uid = slotState.dragging ? String(event.data.uid || '') : '';
       if (!slotState.dragging && modulePointer && modulePointer.active) { finishModulePointer('cancel', false); }
+      widgetState.dragging = !!event.data.widgetDragging;
       updateSlots();
       menuState.dragging = !!event.data.active && event.data.moduleType === 'wp_menu' && !event.data.uid;
       menuState.target = menuState.dragging ? String(event.data.menuLocation || '') : '';
       updateMenuLocations();
-      widgetState.dragging = !!event.data.widgetDragging;
       widgetState.target = widgetState.dragging ? String(event.data.widgetArea || '') : '';
+      widgetState.before = widgetState.dragging ? String(event.data.widgetBefore || '') : '';
       updateWidgetAreas();
       return;
     }
     if (event.data.type === 'eva-builder-widget-state') {
       widgetState.active = !!event.data.active;
       widgetState.area = String(event.data.area || '');
+      widgetState.widget = String(event.data.widget || '');
       updateWidgetAreas();
       return;
     }
@@ -650,12 +677,8 @@
     var link = target.closest(previewLinkSelector);
     if (link) { cancelPreviewNavigation(event); }
     var widgetArea = target.closest('[data-eva-widget-area]');
-    if (widgetArea && widgetState.active) {
-      event.preventDefault();
-      event.stopPropagation();
-      widgetState.area = widgetArea.getAttribute('data-eva-widget-area');
-      updateWidgetAreas();
-      window.parent.postMessage({ type: 'eva-builder-widget-area-select', area: widgetState.area }, window.location.origin);
+    if (widgetArea && (widgetState.active || target.closest('[data-eva-widget-id]'))) {
+      selectWidget(event, widgetArea);
       return;
     }
     var structure = target.closest('[data-eva-builder-structure]');
@@ -708,10 +731,7 @@
     }
     var widgetArea = event.target.closest('[data-eva-widget-area]');
     if (widgetArea && widgetState.active && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      widgetState.area = widgetArea.getAttribute('data-eva-widget-area');
-      updateWidgetAreas();
-      window.parent.postMessage({ type: 'eva-builder-widget-area-select', area: widgetState.area }, window.location.origin);
+      selectWidget(event, widgetArea);
       return;
     }
     var structure = event.target.closest('[data-eva-builder-structure]');
@@ -728,6 +748,7 @@
   }
 
   if (!browsing) {
+    window.addEventListener('wheel', forwardModuleWheel, { passive: false, capture: true });
     window.addEventListener('click', handlePreviewClick, true);
     window.addEventListener('auxclick', handlePreviewAuxClick, true);
     window.addEventListener('submit', cancelPreviewNavigation, true);

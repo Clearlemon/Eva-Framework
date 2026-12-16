@@ -1,10 +1,11 @@
 /** 设置分组保存、菜单保存参与者、字段错误及快照同步。 */
 (function (app) {
   'use strict';
-  app.saveOptions = function (cfg, optionId, model, savedSnapshot, manualSaves, fieldErrors, Clear_Field_Errors, Focus_First_Field_Error) {
+  app.saveOptions = function (cfg, optionId, model, savedSnapshot, manualSaves, fieldErrors, Clear_Field_Errors, Focus_First_Field_Error, isDirty) {
 
     var saving = Vue.ref(false);
     var saveMsg = Vue.ref('');
+    var saveType = Vue.ref('info');
     var messageTimer = null;
     var disposed = false;
 
@@ -42,7 +43,14 @@
         var response = await window.EvaApi.action(body);
         return { group: group, response: response };
       } catch (error) {
-        return { group: group, response: null };
+        var status = error?.response?.status;
+        var reason = error?.response?.data?.message;
+        if (status === 401 || status === 403) {
+          reason = '请检查登录状态和保存权限';
+        } else if (!status) {
+          reason = '请检查网络后重试';
+        }
+        return { group: group, error: reason || '服务器未能保存，请稍后重试' };
       }
     }
 
@@ -52,7 +60,7 @@
         await participant.save();
         return { manual: true };
       } catch (error) {
-        return { manual: true, error: error };
+        return { manual: true, error: error?.message || '保存操作未完成，请重试' };
       }
     }
 
@@ -74,13 +82,14 @@
 
     /** 合并单个任务的结果，区分请求失败、字段错误和成功保存。 */
     function apply_save_result(result, submitted, state) {
-      if (result.manual) {
-        if (result.error) { state.failed.push(result.error.message || '菜单保存失败'); }
+      if (result.error) {
+        state.failed.push(result.error);
         return;
       }
+      if (result.manual) { return; }
       var response = result.response;
-      if (!response || !response.success) {
-        state.failed.push(response && response.data && response.data.msg ? response.data.msg : '请求失败');
+      if (!response?.success || !response.data?.values || typeof response.data.values !== 'object') {
+        state.failed.push(response?.data?.msg || '未收到有效响应，请重试');
         return;
       }
       sync_saved_fields(result.group, response, submitted, state.snapshot);
@@ -95,13 +104,16 @@
     }
 
     function clear_save_message() {
+      window.clearTimeout(messageTimer);
+      messageTimer = null;
       saveMsg.value = '';
     }
 
     /** 同一实例只保留一个消息计时器，卸载后不再创建。 */
-    function show_save_message(message, duration) {
+    function show_save_message(type, message, duration) {
       if (disposed) { return; }
       window.clearTimeout(messageTimer);
+      saveType.value = type;
       saveMsg.value = message;
       if (duration) { messageTimer = window.setTimeout(clear_save_message, duration); }
     }
@@ -113,9 +125,18 @@
       savedSnapshot.value = JSON.stringify(state.snapshot);
       apply_field_errors(state.invalid);
       var invalidCount = Object.keys(state.invalid).length;
-      var message = state.failed.length ? '部分配置保存失败: ' + state.failed.join('、') :
-        (invalidCount ? '已保存（' + invalidCount + ' 项有误，已还原）' : '已保存');
-      show_save_message(message, invalidCount || state.failed.length ? 4500 : 2500);
+      var invalid = invalidCount ? invalidCount + ' 个字段未通过校验，已还原' : '';
+      if (state.failed.length) {
+        var title = state.failed.length === results.length ? '保存失败' : '部分设置保存失败';
+        var details = Array.from(new Set(state.failed)).join('、');
+        show_save_message('error', title + '，' + details + (invalid ? '。' + invalid : ''), 6500);
+      } else if (invalid) {
+        show_save_message('warning', invalid + '，请检查标记项', 6000);
+      } else if (isDirty?.value) {
+        show_save_message('warning', '本次设置已保存，后续修改仍需保存', 4500);
+      } else {
+        show_save_message('success', '设置已保存', 3000);
+      }
     }
 
     /** 保存入口只组织流程：收集修改、发送请求、应用结果。 */
@@ -126,11 +147,11 @@
       var participants = get_dirty_participants();
       if (!groups.length && !participants.length) { return; }
       saving.value = true;
-      show_save_message('保存中…');
+      show_save_message('info', '正在保存设置…');
       Clear_Field_Errors();
       return send_save_requests(groups, participants, submitted)
-        .then(function (results) { apply_save_results(results, submitted); })
-        .catch(function () { show_save_message('保存失败', 2500); })
+        .then(function (results) { if (!disposed) apply_save_results(results, submitted); })
+        .catch(function () { show_save_message('error', '未能确认保存结果，请重试', 6000); })
         .finally(function () { saving.value = false; });
     }
 
@@ -140,7 +161,12 @@
     }
 
     Vue.onBeforeUnmount(destroy_save);
+    if (isDirty) {
+      Vue.watch(isDirty, function (dirty) {
+        if (dirty && saveType.value === 'success') clear_save_message();
+      });
+    }
 
-    return { saving: saving, saveMsg: saveMsg, saveOptions: saveOptions };
+    return { saving: saving, saveMsg: saveMsg, saveType: saveType, dismissSave: clear_save_message, saveOptions: saveOptions };
   };
 })(window.EvaApp = window.EvaApp || {});

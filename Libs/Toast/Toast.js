@@ -1,25 +1,33 @@
-/**
- * Eva UI 库 · eva-toast（轻提示 / 通知）。【骨架 / 占位 —— 待实现】
- *
- * 规划用途：保存成功/失败、操作反馈的全局轻提示（自动消失、多条堆叠；最好支持命令式调用）。
- * 约定：挂到 window.EvaUI.Toast 供 Vue 全局注册；样式见同目录 eva-toast.css。
- * 现状：占位骨架，逻辑待补。实现后需在 eva-app.js 注册：
- *   if (window.EvaUI && window.EvaUI.Toast) { app.component('eva-toast', window.EvaUI.Toast); }
- * 注意：实现时不要 teleport 到 body（会脱离 #eva-app 令牌作用域）；留在 #eva-app 内、用 position:fixed。
- */
-(function () {
-  if (typeof window === 'undefined') { return; }
-  window.EvaUI = window.EvaUI || {};
+/** Eva 轻提示。宿主统一控制消息的生命周期，保持在当前配色作用域内。 */
+(function (window) {
+  'use strict';
+  var icons = {
+    info: 'ri-loader-4-line',
+    success: 'ri-checkbox-circle-fill',
+    warning: 'ri-error-warning-fill',
+    error: 'ri-close-circle-fill'
+  };
 
-  // TODO: 实现轻提示（type=success/error/info/warning、duration 自动关闭、多条堆叠；可考虑命令式 API）。
+  window.EvaUI = window.EvaUI || {};
   window.EvaUI.Toast = {
     props: {
-      modelValue: { type: Boolean, default: false },
       type: { type: String, default: 'info' },
-      message: { type: String, default: '' },
-      duration: { type: Number, default: 2400 }
+      message: { type: String, default: '' }
     },
-    emits: ['update:modelValue'],
-    template: '<div class="eva-toast eva-toast-placeholder">eva-toast 占位：轻提示待实现</div>'
+    emits: ['dismiss'],
+    computed: {
+      icon: function () { return icons[this.type] || icons.info; }
+    },
+    template: [
+      '<div class="eva-toast-region" role="status" :aria-live="type === \'error\' ? \'assertive\' : \'polite\'" aria-atomic="true">',
+      '  <transition name="eva-toast">',
+      '    <div v-if="message" class="eva-toast" :data-tone="type">',
+      '      <i :key="type" class="eva-toast-icon" :class="icon" aria-hidden="true"></i>',
+      '      <span>{{ message }}</span>',
+      '      <button v-if="type !== \'info\'" type="button" aria-label="关闭提示" @click="$emit(\'dismiss\')"><i class="ri-close-line" aria-hidden="true"></i></button>',
+      '    </div>',
+      '  </transition>',
+      '</div>'
+    ].join('')
   };
-})();
+})(window);

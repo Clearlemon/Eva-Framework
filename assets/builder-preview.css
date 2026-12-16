@@ -150,12 +150,53 @@ body.eva-builder-editing [data-eva-builder-slot].eva-builder-slot-selected:where
 }
 
 .eva-builder-widget-area { min-width: 0; display: flex; flex-direction: column; gap: 13px; }
+body:is(.eva-builder-widget-dragging, .eva-builder-module-dragging) { overflow-anchor: none; }
+body.eva-builder-editing .eva-builder-insert-space {
+  --drop-ink: var(--eva-primary-600, #14785f);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex: none;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 36px;
+  min-width: 0;
+  padding: 6px;
+  border: 1.5px dashed var(--drop-ink);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--drop-ink) 10%, var(--surface, white));
+  color: var(--drop-ink);
+  font: 600 12px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  user-select: none;
+}
+.eva-builder-insert-space::before {
+  content: "+";
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: white;
+  background: var(--drop-ink);
+  font: 600 15px/1 system-ui, sans-serif;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eva-builder-insert-space { animation: eva-builder-place .14s ease-out; }
+  @keyframes eva-builder-place { from { opacity: .45; transform: scale(.98); } }
+}
+body.eva-builder-editing [data-eva-widget-id] { cursor: pointer; scroll-margin-block: 72px 12px; }
+body.eva-builder-widget-mode [data-eva-widget-id]:hover { outline: 1px dashed #328f77; outline-offset: 3px; }
+body.eva-builder-widget-mode [data-eva-widget-id].eva-builder-widget-current { outline: 2px solid #1687ff; outline-offset: 3px; }
+body.eva-builder-widget-mode:not(.eva-builder-widget-dragging) [data-eva-widget-area]:has([data-eva-widget-id]) { outline: none; }
 body.eva-builder-widget-mode [data-eva-widget-area],
 body.eva-builder-widget-dragging [data-eva-widget-area] { position: relative; min-height: 240px; outline: 2px dashed #328f77; outline-offset: -2px; border-radius: 7px; cursor: pointer; }
 body.eva-builder-widget-mode [data-eva-widget-area]:empty::before,
 body.eva-builder-widget-dragging [data-eva-widget-area]:empty::before { content: attr(data-eva-widget-label) ' · 拖入小工具'; padding: 24px 12px; color: #328f77; font-size: 12px; text-align: center; }
-body.eva-builder-widget-mode .eva-builder-widget-selected,
-body.eva-builder-widget-dragging .eva-builder-widget-drop-target { outline: 3px solid #1687ff; outline-offset: -3px; background: #1687ff0a; }
+body.eva-builder-widget-mode .eva-builder-widget-selected { outline: 3px solid #1687ff; outline-offset: -3px; background: #1687ff0a; }
+body.eva-builder-widget-dragging [data-eva-widget-area].eva-builder-widget-drop-target { outline: none; }
 
 body.eva-builder-editing.eva-builder-module-dragging [data-eva-builder-slot]:empty:not(.eva-builder-slot-drop-target) {
   --eva-builder-placeholder-border: color-mix(in srgb, currentColor 22%, transparent);
@@ -167,25 +208,18 @@ body.eva-builder-editing.eva-builder-module-dragging [data-eva-builder-slot]:emp
   color: var(--eva-text-sub, #65736a);
 }
 
-body.eva-builder-preview.eva-builder-module-dragging [data-eva-builder-slot].eva-builder-slot-drop-target {
-  outline: 1px solid var(--eva-builder-drop-accent);
-  outline-offset: -1px;
-  border-radius: 6px;
+/* 空插槽命中后保持原高度，嵌套分栏不因替换占位而收缩。 */
+body.eva-builder-editing [data-eva-builder-slot] > [data-eva-module-insert]:only-child {
+  min-height: 80px;
+  flex: 1 0 auto;
 }
-
-body.eva-builder-preview.eva-builder-module-dragging [data-eva-builder-slot].eva-builder-slot-drop-target:empty {
-  outline-style: dashed;
-  background-color: color-mix(in srgb, var(--eva-builder-drop-accent) 10%, transparent);
+body.eva-builder-editing .eva-builder-layout-area[data-eva-builder-slot] > [data-eva-module-insert]:only-child {
+  min-height: var(--eva-layout-placeholder-height, 48px);
 }
-
-body.eva-builder-editing.eva-builder-module-dragging [data-eva-builder-slot].eva-builder-layout-area.eva-builder-slot-drop-target:empty {
-  --eva-builder-placeholder-border: transparent;
-  --eva-builder-placeholder-bg: transparent;
-}
-
-body.eva-builder-preview.eva-builder-module-dragging [data-eva-builder-slot].eva-builder-slot-drop-target:empty::before {
-  content: '放入「' attr(data-eva-builder-slot-title) '」';
-  color: var(--eva-builder-drop-accent);
+body.eva-builder-editing [data-eva-module-insert] {
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .eva-builder-preview-module {
@@ -203,35 +237,6 @@ body.eva-builder-preview.eva-builder-module-dragging [data-eva-builder-slot].eva
 .eva-builder-preview-exit > .eva-builder-preview-module {
   margin: 0;
 }
-
-/* 实际插入边界独立显示，已有图片、背景和组件工具条都不会盖住提示。 */
-.eva-builder-insert-marker {
-  position: fixed;
-  z-index: 2147483600;
-  height: 2px;
-  transform: translateY(-50%);
-  border-radius: 2px;
-  background: var(--eva-builder-drop-accent);
-  box-shadow: 0 0 0 1px #fff;
-  pointer-events: none;
-}
-
-.eva-builder-insert-marker > span {
-  position: absolute;
-  left: 4px;
-  bottom: 5px;
-  box-sizing: border-box;
-  max-width: calc(100% - 8px);
-  padding: 4px 8px;
-  border: 1px solid #fff;
-  border-radius: 5px;
-  background: var(--eva-builder-drop-accent);
-  color: #fff;
-  font: 600 11px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  overflow-wrap: anywhere;
-}
-
-.eva-builder-insert-marker.is-first > span { top: 5px; bottom: auto; }
 
 body.eva-builder-editing [data-eva-builder-structure] { cursor: pointer; }
 body.eva-builder-editing [data-eva-builder-structure]:hover { outline: 1px dashed #328f77; outline-offset: -2px; }

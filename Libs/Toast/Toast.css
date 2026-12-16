@@ -1,14 +1,56 @@
-/* Eva UI 库 · eva-toast 样式（骨架 / 占位，遵循 ui-style-guard：5px 圆角、--eva-* 令牌、暗色自适配）。待实现。 */
-.eva-toast {
-  /* TODO: 固定定位的通知容器 + 单条提示（图标/文案/类型色）+ 进出场过渡 */
+/* 顶部提示不占用布局空间，除关闭按钮外不拦截操作。 */
+#eva-app .eva-toast-region {
+  position: fixed;
+  z-index: 1000100;
+  inset: calc(12px + env(safe-area-inset-top, 0px)) 12px auto;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
 }
-
-/* 占位提示（实现后删除） */
-.eva-toast-placeholder {
-  padding: 12px;
-  border: 1px dashed var(--eva-border);
+#eva-app .eva-toast {
+  --toast-tone: var(--eva-primary);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(460px, 100%);
+  padding: 9px 14px;
+  border: 1px solid color-mix(in srgb, var(--toast-tone) 28%, var(--eva-border));
   border-radius: var(--eva-radius);
-  background: var(--eva-soft);
-  color: var(--eva-text-mute);
-  font-size: 12.5px;
+  background: var(--eva-surface);
+  color: var(--eva-text);
+  box-shadow: var(--eva-shadow-menu);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+#eva-app .eva-toast[data-tone="success"] { --toast-tone: var(--eva-success); }
+#eva-app .eva-toast[data-tone="warning"] { --toast-tone: var(--eva-warning); }
+#eva-app .eva-toast[data-tone="error"] { --toast-tone: var(--eva-danger); }
+#eva-app .eva-toast-icon { color: var(--toast-tone); font-size: 19px; line-height: 1; flex: none; }
+#eva-app .eva-toast button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -3px -7px -3px 0;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--eva-radius);
+  background: transparent;
+  color: var(--eva-text-sub);
+  font-size: 16px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#eva-app .eva-toast button:is(:hover, :focus-visible) { color: var(--eva-text); background: var(--eva-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  #eva-app .eva-toast-enter-active, #eva-app .eva-toast-leave-active { transition: opacity .18s ease, transform .22s ease; }
+  #eva-app .eva-toast-enter-from, #eva-app .eva-toast-leave-to { opacity: 0; transform: translateY(-9px) scale(.97); }
+  #eva-app .eva-toast[data-tone="info"] .eva-toast-icon { animation: eva-toast-spin .85s linear infinite; }
+  #eva-app .eva-toast[data-tone="success"] .eva-toast-icon { animation: eva-toast-check .3s ease-out; }
+  @keyframes eva-toast-spin { to { transform: rotate(360deg); } }
+  @keyframes eva-toast-check { from { transform: scale(.5); } 65% { transform: scale(1.2); } }
 }

@@ -66,9 +66,29 @@ class Eva_Widget_Instance extends \WP_Widget
         // name 前缀另外放一份在标签属性上：「可用小工具」列表里的表单是模板，编号写成 __i__，
         // WP 把它克隆成新小工具时只替换标签属性里的 __i__，挂载点 JSON 里那一份不会被替换，前端以属性上的为准。
         echo '<div class="eva-widget-form" data-eva-name-prefix="' . esc_attr($prefix) . '">';
-        echo \Eva::embed_markup('widget', $this->eva_cfg, is_array($instance) ? $instance : [], $prefix); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        echo \Eva::embed_markup('widget', $this->eva_cfg, $this->editor_values((array) $instance), $prefix); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
         return '';
+    }
+
+    /** 两个编辑入口共用的字段值。只回填已声明字段，旧附件 ID 可在媒体控件中显示缩略图。 */
+    public function editor_values($stored)
+    {
+        $sections = $this->eva_cfg['sections'];
+        $values = \Eva::default_values($sections);
+        foreach ($sections as $section) {
+            foreach ($section['fields'] ?? [] as $field) {
+                $id = $field['id'] ?? '';
+                if ($id === '' || ! ($field['save'] ?? true)) { continue; }
+                if (array_key_exists($id, $stored)) { $values[$id] = $stored[$id]; }
+                if (($field['type'] ?? '') === 'media' && ($field['return_type'] ?? '') === 'array' && is_numeric($values[$id] ?? null)) {
+                    $values[$id] = $values[$id] > 0
+                        ? Admin\Fields\Media::sanitize($values[$id], ['return_type' => 'array'] + $field)
+                        : '';
+                }
+            }
+        }
+        return $values;
     }
 
     /**
@@ -94,6 +114,15 @@ class Eva_Widget_Instance extends \WP_Widget
      */
     public function widget($args, $instance)
     {
+        // 自定义渲染器负责标题与正文，允许无内容时连同侧栏外壳一起省略。
+        if (is_callable($this->eva_cfg['render'] ?? null)) {
+            $values = array_replace(\Eva::default_values($this->eva_cfg['sections']), (array) $instance);
+            $body = (string) call_user_func($this->eva_cfg['render'], $values, $args, (int) $this->number);
+            if ($body !== '') {
+                echo $args['before_widget'] . $body . $args['after_widget']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            }
+            return;
+        }
         // 侧栏包裹起始标记。
         echo $args['before_widget']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         // 有标题则按主题标题包裹输出。

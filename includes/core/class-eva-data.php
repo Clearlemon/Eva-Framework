@@ -94,6 +94,10 @@ class Data
         //    （默认 wp_options，与 CSF 的 serialize 行为一致；还支持 transient / theme_mod / network）。
         $history_before = Csf_Compat::values_to_eva($opt['sections'], \Eva::get_values($option_id));
         \Eva::write_stored($option_id, $clean);
+        // 值未改变时 WordPress 也可能返回 false，回读确认后再通知前端。
+        if (\Eva::read_stored($option_id) !== $clean) {
+            return \Eva\Framework\Rest::error(['msg' => '设置写入后未能核对，请重试'], 500);
+        }
 
         do_action('eva_' . $option_id . '_saved', $clean, $opt);
         do_action('eva_' . $option_id . '_save_after', $clean, $opt);
