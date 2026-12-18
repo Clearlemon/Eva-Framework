@@ -5183,6 +5183,109 @@ body.eva-fullscreen #wpbody-content {
 .eva-admin.is-collapsed .eva-sidebar-save .eva-savefab { flex: none; width: 32px; padding: 0; }
 .eva-admin.is-collapsed .eva-sidebar-save .eva-savefab span { display: none; }
 
+/* 保存栏收起时让菜单同步补位，展开后保留恢复菜单的溢出空间。 */
+.eva-dock-motion {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-width: 0;
+  transform-origin: 50% 100%;
+}
+.eva-dock-motion > .eva-savedock { min-height: 0; }
+.eva-dock-burst { display: none; }
+.eva-dock-leave-active { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .eva-dock-enter-active {
+    animation: eva-dock-open 180ms ease-out both;
+  }
+  @keyframes eva-dock-open {
+    from { grid-template-rows: 0fr; opacity: 0; transform: translateY(6px) scale(.94); }
+  }
+  .eva-dock-leave-active {
+    animation: eva-dock-fold 340ms ease-in-out both;
+  }
+  @keyframes eva-dock-fold {
+    0%   { grid-template-rows: 1fr; opacity: 1; transform: none; }
+    30%  { grid-template-rows: 1fr; opacity: 1; transform: translateY(-3px) scale(1.01); }
+    100% { grid-template-rows: 0fr; opacity: 0; transform: translateY(7px) scale(.88); }
+  }
+  /* 成功时先收拢按钮，再让火花向上散开。光点独立于收缩中的网格行。 */
+  .eva-dock-leave-active.is-saved {
+    position: relative;
+    z-index: 1;
+    animation: eva-dock-clear 680ms ease-in-out both;
+  }
+  .eva-dock-leave-active.is-saved > .eva-savedock {
+    animation: eva-dock-pop 215ms ease-in both;
+  }
+  @keyframes eva-dock-clear {
+    0%, 30% { grid-template-rows: 1fr; }
+    66%, 100% { grid-template-rows: 0fr; }
+  }
+  @keyframes eva-dock-pop {
+    0% { transform: none; }
+    45% { transform: translateY(-3px) scale(1.035); opacity: 1; }
+    100% { transform: translateY(-10px) scale(.15); opacity: 0; }
+  }
+  .eva-dock-leave-active .eva-dock-burst {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    left: 50%;
+    bottom: 26px;
+    width: 0;
+    height: 0;
+    color: var(--eva-primary);
+  }
+  .eva-admin.is-collapsed .eva-dock-burst { bottom: 45px; transform: scale(.48); }
+  .eva-dock-burst::before {
+    content: "";
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    animation: eva-dock-ring 270ms 145ms ease-out both;
+  }
+  @keyframes eva-dock-ring {
+    from { opacity: .85; transform: scale(.12); }
+    to { opacity: 0; transform: scale(1.45); }
+  }
+  .eva-dock-burst > i {
+    --angle: calc(var(--spark) * 20deg);
+    --reach: -54px;
+    position: absolute;
+    width: 3px;
+    height: 10px;
+    border-radius: 10px;
+    background: currentColor;
+    animation: eva-dock-spark 470ms 155ms cubic-bezier(.16,.7,.36,1) both;
+  }
+  .eva-dock-burst > i:nth-child(even) {
+    --reach: -35px;
+    width: 5px;
+    height: 5px;
+    animation-delay: 195ms;
+    color: color-mix(in srgb, var(--eva-primary) 72%, white);
+  }
+  .eva-dock-burst > i:nth-child(5n) {
+    --reach: -45px;
+    width: 9px;
+    height: 9px;
+    background: #ffb938;
+    clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+  }
+  /* 底部三束缩短，避免淡出前碰到视口边缘。 */
+  .eva-dock-burst > i:nth-child(7),
+  .eva-dock-burst > i:nth-child(9),
+  .eva-dock-burst > i:nth-child(11) { --reach: -40px; }
+  @keyframes eva-dock-spark {
+    0% { opacity: 0; transform: rotate(var(--angle)) translateY(-4px) scale(.4); }
+    15% { opacity: 1; }
+    55% { opacity: 1; transform: translateY(-24px) rotate(var(--angle)) translateY(var(--reach)); }
+    100% { opacity: 0; transform: translateY(-16px) rotate(var(--angle)) translateY(calc(var(--reach) * 1.12)) scale(.08); }
+  }
+}
+
 .eva-savefab {
   display: inline-flex;
   align-items: center;

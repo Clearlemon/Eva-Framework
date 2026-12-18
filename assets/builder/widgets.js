@@ -3,9 +3,237 @@
   'use strict';
   var cfg = runtime.config;
 
+  // 主题可通过 widget_area_groups 声明页面和分支；叶子必须指向真实注册的区域。
+  runtime.state.components['eva-widget-area-tree'] = {
+    mixins: [window.EvaFloatingPanel],
+    props: ['groups', 'areas', 'visibleAreas', 'page', 'modelValue', 'disabled'],
+    emits: ['choose'],
+
+    data() {
+      return { open: false, expanded: '', folded: [] };
+    },
+
+    computed: {
+      branches() {
+        const registered = new Map(this.areas.map(area => [area.id, area]));
+        const visible = new Set(this.visibleAreas.map(area => area.id));
+        const assigned = new Set();
+        const groups = [];
+        for (const group of this.groups) {
+          const current = !group.page || group.page === this.page;
+          const children = [];
+          const leaves = [];
+          const collect = (node, parent) => {
+            const area = registered.get(node.area);
+            if (!area || (current && !visible.has(area.id))) return null;
+            if (current) assigned.add(area.id);
+            const leaf = {
+              ...node, id: area.id, label: node.label || area.name,
+              count: area.items.length, selected: current && area.id === this.modelValue,
+              path: [group.label, parent, node.label || area.name].filter(Boolean).join(' / ')
+            };
+            leaves.push(leaf);
+            return leaf;
+          };
+          for (const node of group.children || []) {
+            if (Array.isArray(node.children)) {
+              const entries = node.children.map(item => collect(item, node.label)).filter(Boolean);
+              if (entries.length) children.push({ ...node, children: entries });
+            } else {
+              const leaf = collect(node);
+              if (leaf) children.push(leaf);
+            }
+          }
+          if (leaves.length) groups.push({ ...group, children, leaves, current: group.page === this.page });
+        }
+        // 未分组的第三方区域仍保留在当前画布中。
+        const extra = this.visibleAreas.filter(area => !assigned.has(area.id)).map(area => ({
+          id: area.id, label: area.name, path: area.name, selected: area.id === this.modelValue, count: area.items.length
+        }));
+        if (extra.length) groups.push({ label: '其他区域', icon: 'ri-layout-grid-line', children: extra, leaves: extra });
+        return groups;
+      },
+      selected() {
+        return this.branches.flatMap(group => group.leaves).find(item => item.selected);
+      },
+      rows() {
+        const rows = [];
+        for (const [index, group] of this.branches.entries()) {
+          const key = String(index);
+          const expanded = this.expanded === key;
+          rows.push({ ...group, key, depth: 0, expanded, count: group.leaves.length });
+          if (!expanded) continue;
+          for (const [i, node] of group.children.entries()) {
+            const branch = key + '-' + i;
+            if (!node.children) {
+              rows.push({ ...node, key: branch, page: group.page, depth: 1, parent: key });
+              continue;
+            }
+            const show = !this.folded.includes(branch);
+            rows.push({ ...node, key: branch, depth: 1, parent: key, expanded: show, count: node.children.length });
+            if (show) node.children.forEach(item => rows.push({
+              ...item, key: branch + '-' + item.id, page: group.page, depth: 2, parent: branch
+            }));
+          }
+        }
+        return rows;
+      }
+    },
+
+    methods: {
+      toggle() {
+        if (this.open) return this.close();
+        const active = this.branches.findIndex(group => group.leaves.some(item => item.selected));
+        this.expanded = String(Math.max(0, active));
+        this.folded = [];
+        this.open = true;
+        document.addEventListener('pointerdown', this.outside, true);
+        document.addEventListener('focusin', this.outside, true);
+        window.addEventListener('blur', this.close);
+      },
+      outside(event) {
+        if (!this.containsFloatingTarget(event.target)) this.close();
+      },
+      close() {
+        this.open = false;
+        document.removeEventListener('pointerdown', this.outside, true);
+        document.removeEventListener('focusin', this.outside, true);
+        window.removeEventListener('blur', this.close);
+      },
+      floatingFocus() {
+        const panel = this.$refs.panel;
+        if (!panel) return null;
+        const button = panel.querySelector('.is-selected') || panel.querySelector('button');
+        if (button) button.scrollIntoView({ block: 'nearest' });
+        return button;
+      },
+      pick(row) {
+        if (!row.children) {
+          this.close();
+          this.$refs.trigger.focus({ preventScroll: true });
+          this.$emit('choose', row.page, row.id);
+          return;
+        }
+        if (!row.depth) {
+          this.expanded = row.expanded ? '' : row.key;
+          this.folded = [];
+        } else if (row.expanded) {
+          this.folded.push(row.key);
+        } else {
+          this.folded = this.folded.filter(key => key !== row.key);
+        }
+        this.$nextTick(() => {
+          const button = this.$refs.panel?.querySelector('[data-row="' + row.key + '"]');
+          if (button) button.scrollIntoView({ block: 'nearest' });
+        });
+      },
+      navigate(event, row, index) {
+        let target;
+        switch (event.key) {
+          case 'ArrowDown': target = index + 1; break;
+          case 'ArrowUp': target = index - 1; break;
+          case 'Home': target = 0; break;
+          case 'End': target = this.rows.length - 1; break;
+          case 'ArrowLeft':
+            if (row.expanded) this.pick(row);
+            else target = this.rows.findIndex(item => item.key === row.parent);
+            break;
+          case 'ArrowRight':
+            if (row.children && !row.expanded) this.pick(row);
+            else if (row.expanded) target = index + 1;
+            break;
+          default: return;
+        }
+        event.preventDefault();
+        this.$refs.panel.querySelectorAll('button')[target]?.focus();
+      }
+    },
+    beforeUnmount() { this.close(); },
+    template: `
+      <div class="eva-select eva-pb-area-picker" :class="{ 'is-open': open }">
+        <button type="button" ref="trigger" class="eva-select-trigger" :disabled="disabled"
+          :aria-expanded="open" aria-haspopup="dialog" @click="toggle" @keydown.down.prevent="!open && toggle()">
+          <i class="ri-node-tree" aria-hidden="true"></i>
+          <span class="eva-select-value">{{ selected?.path || '选择小工具区域' }}</span>
+          <small v-if="selected?.hint" class="eva-pb-area-shared">{{ selected.hint }}</small>
+          <i class="eva-select-arrow ri-arrow-down-s-line" aria-hidden="true"></i>
+        </button>
+        <teleport :to="floatingTarget">
+          <div ref="floating" class="eva-floating-panel" :style="floatingStyle">
+            <div v-show="open" ref="panel" class="eva-select-panel eva-pb-area-tree" role="dialog" aria-label="选择小工具区域">
+              <div class="eva-pb-area-list">
+                <button v-for="(row, index) in rows" :key="row.key" type="button" :data-row="row.key" :data-level="row.depth"
+                  :class="{ 'is-selected': row.selected, 'is-page': row.current }"
+                  :aria-expanded="row.expanded" :aria-current="row.selected || undefined"
+                  @keydown="navigate($event, row, index)" @click="pick(row)">
+                  <i :class="row.icon || 'ri-layout-line'" aria-hidden="true"></i>
+                  <span>{{ row.label }}</span>
+                  <small v-if="row.hint">{{ row.hint }}</small>
+                  <small v-else-if="row.current">当前页</small>
+                  <em :title="row.children ? '区域数' : '小工具数'">{{ row.count }}{{ row.children ? ' 个区域' : '' }}</em>
+                  <i v-if="row.children" :class="row.expanded ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" aria-hidden="true"></i>
+                  <i v-else class="ri-check-line" :class="{ 'is-blank': !row.selected }" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </teleport>
+      </div>`
+  };
+
+
   runtime.widgets = {
+    chooseWidgetArea: function (page, id) {
+      if (this.widgetsLoading || this.widgetsSaving) return;
+      if (page && page !== this.currentPage()?.id) {
+        if (!this.pages().some(item => item.id === page)) return;
+        // 切页期间不向旧画布发送新区域的选中状态。
+        this._widgetAreaTarget = { page, id };
+        this.switchPage(page);
+        return;
+      }
+      if (this.pageWidgetAreas.some(area => area.id === id)) this.widgetArea = id;
+    },
+
+
 
     // 小工具页签只管理实际区域与内容，不提供原生区域的插入卡片。
+    // 分组只改变工具库的展示次序，拖放、预览仍使用注册类型 ID。
+    widgetLibraryGroups: function () {
+      const remaining = new Map(this.availableWidgets.map(widget => [widget.id, widget]));
+      const definitions = this.field.widget_groups;
+      if (!Array.isArray(definitions) || !definitions.length) {
+        return [{ id: 'all', items: this.availableWidgets }];
+      }
+      const page = this.currentPage()?.id;
+      const groups = [];
+      for (const [index, definition] of definitions.entries()) {
+        const items = [];
+        for (const id of definition.items || []) {
+          if (!remaining.has(id)) continue;
+          items.push(remaining.get(id));
+          remaining.delete(id);
+        }
+        if (items.length) {
+          groups.push({
+            id: page + '-' + index, label: definition.label, icon: definition.icon,
+            priority: !!page && page === definition.page, items
+          });
+        }
+      }
+      groups.sort((a, b) => Number(b.priority) - Number(a.priority));
+      if (remaining.size) {
+        groups.push({ id: 'other', label: '其他小工具', icon: 'ri-apps-line', items: Array.from(remaining.values()) });
+      }
+      return groups;
+    },
+
+    widgetLibraryLabel: function (widget) {
+      const prefix = this.field.widget_name_prefix;
+      return prefix && widget.name.startsWith(prefix) ? widget.name.slice(prefix.length).trim() : widget.name;
+    },
+
+
     widgetAreaOptions: function () {
       return this.pageWidgetAreas.map(function (area) { return { value: area.id, label: area.name }; });
     },
@@ -19,6 +247,11 @@
       const ids = Array.from(doc.querySelectorAll('[data-eva-widget-area]'), node => node.dataset.evaWidgetArea);
       this.canvasWidgetAreas = ids.length ? ids : null;
       if (!this.widgetsLoaded) return;
+      const target = this._widgetAreaTarget;
+      this._widgetAreaTarget = null;
+      if (target && target.page === this.currentPage()?.id && ids.includes(target.id)) {
+        this.widgetArea = target.id;
+      }
       if (!this.selectedWidgetArea()) {
         this.widgetArea = this.pageWidgetAreas[0]?.id || '';
       } else if (this.moduleTab === 'widgets' && !this.selectedWidget() && !this.selectedUid && !this.selectedStructureId) {

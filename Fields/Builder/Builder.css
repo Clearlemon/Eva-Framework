@@ -1593,6 +1593,70 @@ body.eva-pb-resizing * {
 }
 
 /* 原生小工具在实际侧栏之间拖放，与 Builder 组件实例分开保存。 */
+/* 按页面选择原生小工具区域，使用与下拉字段相同的浮层和主题色。 */
+.eva-pb-area-picker .eva-select-trigger { min-height: 30px; }
+.eva-pb-area-picker .eva-pb-area-shared { flex: none; color: var(--eva-primary); font-size: 10px; }
+.eva-pb-area-picker .ri-node-tree { color: var(--eva-primary); }
+.eva-pb-area-list {
+  padding: 4px;
+  max-height: 448px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.eva-pb-area-list button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--eva-radius);
+  background: transparent;
+  color: var(--eva-text);
+  font-weight: 500;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+.eva-pb-area-list button[data-level="0"] { font-weight: 650; }
+.eva-pb-area-list button[data-level="1"] { padding-left: 26px; }
+.eva-pb-area-list button[data-level="2"] { padding-left: 45px; }
+.eva-pb-area-list button:not([data-level="0"])::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  background: linear-gradient(var(--eva-border),var(--eva-border)) left center / 100% 1px no-repeat;
+  border-left: 1px solid var(--eva-border);
+}
+.eva-pb-area-list button[data-level="2"]::before { left: 33px; }
+.eva-pb-area-list button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.eva-pb-area-list button i { font-size: 14px; line-height: 1; color: var(--eva-text-muted, #8892a4); }
+.eva-pb-area-list button em { font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--eva-text-muted, #8892a4); }
+.eva-pb-area-list button small { flex: none; font-size: 10px; color: var(--eva-text-muted, #8892a4); }
+.eva-pb-area-list button.is-page small, .eva-pb-area-list button.is-page > i:first-child { color: var(--eva-primary); }
+.eva-pb-area-list button .is-blank { visibility: hidden; }
+.eva-pb-area-list button:hover { background: var(--eva-soft); }
+.eva-pb-area-list button:focus-visible { outline: 1px solid var(--eva-primary); outline-offset: -1px; }
+.eva-pb-area-list button.is-selected { color: var(--eva-primary); background: color-mix(in srgb, var(--eva-primary) 10%, var(--eva-surface)); }
+.eva-pb-area-list button.is-selected :is(i,em) { color: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  .eva-pb-area-picker.is-open .eva-select-arrow { transform: rotate(180deg); }
+  .eva-pb-area-tree, .eva-pb-area-list button:not([data-level="0"]) { animation: eva-pb-area-in .16s ease-out; }
+}
+@keyframes eva-pb-area-in { from { opacity: 0; transform: translateY(-3px); } }
+@media (pointer: coarse) {
+  .eva-pb-area-list button { min-height: 36px; }
+}
+
 .eva-pb-widgets-panel { display: flex; flex-direction: column; gap: 12px; padding: 16px; color: var(--eva-text); font-size: 12px; }
 .eva-pb-widgets-panel p, .eva-pb-widgets-panel h4 { margin: 0; }
 .eva-pb-widgets-panel p { line-height: 1.7; color: var(--eva-text-muted, #8892a4); }
@@ -4669,4 +4733,33 @@ body.eva-menu-dragging * {
 @media (max-width: 782px) {
   #eva-app .eva-pb .eva-pb-menu-edit-body { padding: 8px; }
   #eva-app .eva-pb .eva-pb-menu-edit-popover > footer { gap: 8px; padding: 8px; }
+}
+
+/* 分类仅用于可用小工具列表，不改变已添加实例的顺序。 */
+.eva-pb-widget-group + .eva-pb-widget-group { border-top: 1px solid var(--eva-border); }
+.eva-pb-widget-group > summary:not([hidden]) {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 3px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  list-style: none;
+}
+.eva-pb-widget-group > summary[hidden],
+.eva-pb-widget-group > summary::-webkit-details-marker { display: none; }
+.eva-pb-widget-group > summary i { color: var(--eva-primary); font-size: 15px; line-height: 1; }
+.eva-pb-widget-group > summary small { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--eva-text-muted, #8892a4); }
+.eva-pb-widget-group > summary i:last-child { color: var(--eva-text-muted, #8892a4); }
+.eva-pb-widget-group[open] > summary i:last-child { transform: rotate(180deg); }
+.eva-pb-widget-group > summary:hover, .eva-pb-widget-group[open] > summary { color: var(--eva-primary); }
+.eva-pb-widget-group > summary:focus-visible { outline: 1px solid var(--eva-primary); outline-offset: -1px; }
+.eva-pb-widget-group .eva-pb-widget-types { padding: 2px 0 10px; gap: 6px; }
+.eva-pb-widget-group .eva-pb-widget-types button { min-height: 33px; font-size: 12px; }
+.eva-pb-widget-group .eva-pb-widget-types button i { color: var(--eva-text-muted, #8892a4); }
+@media (prefers-reduced-motion: no-preference) {
+  .eva-pb-widget-group > summary i:last-child { transition: transform .2s ease; }
+  .eva-pb-widget-group[open] .eva-pb-widget-types { animation: eva-pb-area-in .18s ease-out; }
 }

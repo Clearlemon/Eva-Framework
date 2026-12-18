@@ -908,6 +908,20 @@
         saving: saving,
         saveMsg: saveMsg,
         saveType: optionsSave.saveType,
+        // 给收拢、光环和火花同一个时间原点，避免等待各图层分别开始合成。
+        startSaveBurst: function (el) {
+          Vue.nextTick(function () {
+            if (!el.classList.contains('is-saved') || !el.getAnimations) { return; }
+            var start = document.timeline?.currentTime;
+            if (start == null) { return; }
+            el.getAnimations({ subtree: true }).forEach(function (animation) {
+              if (animation.animationName?.startsWith('eva-dock-')) { animation.startTime = start; }
+            });
+          });
+        },
+        saveSucceeded: Vue.computed(function () {
+          return !saving.value && !isDirty.value && optionsSave.saveType.value === 'success' && !!saveMsg.value;
+        }),
         dismissSave: optionsSave.dismissSave,
         saveOptions: saveOptions,
         isDirty: isDirty,
