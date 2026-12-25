@@ -28,11 +28,11 @@
 
   const groups = [
     {
-      key: 'status', label: '文档状态',
+      key: 'status', icon: 'ri-checkbox-circle-line', label: '文档状态',
       options: Object.entries(statuses).map(([value, status]) => ({ value, label: status.text }))
     },
-    { key: 'category', label: '文档分类', options: fieldOptions('category') },
-    { key: 'owner', label: '维护小组', searchable: true, options: fieldOptions('owner') }
+    { key: 'category', icon: 'ri-folder-line', label: '文档分类', options: fieldOptions('category') },
+    { key: 'owner', icon: 'ri-group-line', label: '维护小组', searchable: true, options: fieldOptions('owner') }
   ];
 
   function apply(action, records) {

@@ -82,7 +82,9 @@ window.EvaManagementLists.my_records = () => ({
 
 ### 分组筛选和本地分页
 
-管理列表将第一组常用条件放在工具栏，窄屏或选项太多时收进「筛选」。面板内的改动在确认后生效，取消或按 Esc 会放弃本次修改。已选条件最多占一行。勾选记录后显示批量操作。
+「筛选」只列出分类。选择分类后，工具栏原位展开该组的选项，选择后立即更新列表。点「收起」或按 Esc 可保留筛选结果，选择「不限」可移除当前组。表头显示已选条件，点击可重新展开或移除，同列多组时用「+N」查看其余组。勾选记录后显示批量操作。
+
+分组的 `column` 指定显示条件的列键，默认匹配同名列。找不到列时回退到首列。可用 `icon` 指定图标类名。选项全部选中时多选组自动恢复「不限」。当一部分选项已覆盖全部情况时，使用 `allWhen` 列出这些选项值，如 `['any', 'none']`。
 
 服务端分页继续使用上面的 `filters` 和 `items`。每组默认单选，`default` 或首个选项作为重置值。切换分组时可用 `resetFilters` 指定要重置的组键，并用 `resetSearch` 清空搜索词。列表按接口返回的 `counts` 显示数量。
 
@@ -98,7 +100,7 @@ window.EvaManagementLists.documents = () => ({
     return {
       records: records.filter(item => item.title.includes(search)),
       groups: [{
-        key: 'tags', label: '分类', searchable: true,
+        key: 'tags', column: 'title', label: '分类', searchable: true,
         options: [{ value: 'guide', label: '指南' }, { value: 'reference', label: '参考' }]
       }]
     };
@@ -106,7 +108,7 @@ window.EvaManagementLists.documents = () => ({
 });
 ```
 
-同组任一值匹配即可，跨组条件需同时满足。面板根据完整集合实时计算匹配条数。组设置 `single: true` 可限制单选，`searchable: true` 可开启选项搜索。超过六项时自动显示搜索框。数据源可实现 `invalidate()` 在点击刷新时清除缓存。
+同组任一值匹配即可，跨组条件需同时满足。工具栏根据完整集合实时计算匹配条数。组设置 `single: true` 可限制单选，`searchable: true` 可开启选项搜索。超过六项时自动显示搜索框。数据源可实现 `invalidate()` 在点击刷新时清除缓存。
 
 封装 Vue 字段时，可通过 `header`、`row-actions` 和 `detail` 插槽扩展工具栏下方、行操作与详情。使用 `#cell-title="{ item, value, open }"` 自定义 `title` 列，其他列将后缀换成列键。详情按钮调用 `open(item, $event)`。未提供插槽的列沿用默认渲染。
 

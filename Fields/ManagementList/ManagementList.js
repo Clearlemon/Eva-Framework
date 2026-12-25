@@ -45,74 +45,69 @@
     return { total: candidates.length, values: totals };
   }
 
-  // 面板中的改动只替换选中数组，确认时再一次性更新管理列表。
-  function withValues(filters, key, values) {
+  // 面板只负责选择分类。工具栏与表头共用列表的筛选值，不维护另一份草稿。
+  function changeGroup(filters, group, values) {
     const next = { ...filters };
-    if (values.length) next[key] = values;
-    else delete next[key];
+    if (values.length) next[group.key] = values;
+    else delete next[group.key];
+    for (const key of group.resetFilters || []) delete next[key];
     return next;
   }
 
   const filterBar = {
-    props: ['filters', 'groups', 'records', 'totals', 'search', 'placeholder', 'itemName', 'loading', 'saving'],
-    emits: ['apply', 'search', 'reload'],
+    props: ['filters', 'groups', 'active', 'records', 'totals', 'search', 'placeholder', 'loading', 'saving'],
+    emits: ['apply', 'expand', 'search', 'reload'],
     data() {
-      return { width: 0, draft: null, active: null, needle: '' };
+      return { menuOpen: false, needle: '', scrollable: false, atStart: true, atEnd: false };
     },
     computed: {
-      primary() {
-        return this.groups[0];
+      category() {
+        return this.groups.find(group => group.key === this.active);
       },
-      showQuick() {
-        return this.width >= 950 && this.primary && this.primary.options.length <= 5;
-      },
-      quick() {
-        const group = this.primary;
-        const totals = this.records ? counts(this.records, this.filters, group.key) : null;
-        const remote = this.totals[group.key] || {};
-        return [
-          { all: true, label: group.all?.label || '全部', count: totals ? totals.total : remote[group.all?.value] },
-          ...group.options.map(option => ({
-            ...option, count: totals ? totals.values.get(option.value) || 0 : remote[option.value]
-          }))
-        ];
+      selected() {
+        return this.filters[this.active] || [];
       },
       count() {
         return Object.keys(this.filters).length;
       },
-      chips() {
-        const chips = [];
-        for (const group of this.groups) {
-          const values = this.filters[group.key];
-          if (!values || (group === this.primary && values.length === 1 && this.showQuick)) continue;
-          const labels = values.map(value => group.options.find(option => option.value === value)?.label || value);
-          chips.push({ ...group, text: labels.join('、') });
-        }
-        return chips;
-      },
-      limit() {
-        return this.width < 570 ? 1 : this.width < 1050 ? 2 : 3;
-      },
-      category() {
-        return this.groups.find(group => group.key === this.active);
+      searchable() {
+        return this.category?.searchable || this.category?.options.length > 6;
       },
       choices() {
-        const totals = this.records ? counts(this.records, this.draft, this.active) : null;
+        const group = this.category;
+        if (!group) return [];
+        const totals = this.records ? counts(this.records, this.filters, group.key) : null;
+        const remote = this.totals[group.key] || {};
         const keyword = this.needle.trim().toLowerCase();
-        return this.category.options.filter(option => String(option.label).toLowerCase().includes(keyword))
-          .map(option => ({ ...option, count: totals ? totals.values.get(option.value) || 0 : this.totals[this.active]?.[option.value] }));
+        const options = group.options
+          .filter(option => String(option.label).toLowerCase().includes(keyword))
+          .map(option => ({
+            ...option,
+            count: totals ? totals.values.get(option.value) || 0 : remote[option.value]
+          }));
+        if (!keyword) options.unshift({
+          all: true, label: group.all?.label || '不限',
+          count: totals ? totals.total : remote[group.all?.value]
+        });
+        return options;
+      }
+    },
+    watch: {
+      active() {
+        this.needle = '';
+        this.scrollable = false;
+        this.$nextTick(this.observeOptions);
       },
-      matches() {
-        return this.records ? select(this.records, this.draft).length : null;
+      needle() {
+        this.$nextTick(() => {
+          if (this.$refs.track) this.$refs.track.scrollLeft = 0;
+          this.measure();
+        });
       }
     },
     mounted() {
-      this._observer = new ResizeObserver(([entry]) => {
-        this.width = entry.contentRect.width;
-        if (!this.width) this.close();
-        else this.position();
-      });
-      this._observer.observe(this.$el);
+      this._observer = new ResizeObserver(this.measure);
+      this.observeOptions();
       window.addEventListener('resize', this.position);
     },
     beforeUnmount() {
@@ -120,124 +115,152 @@
       window.removeEventListener('resize', this.position);
     },
     methods: {
-      changeGroup(filters, group, values) {
-        const next = withValues(filters, group.key, values);
-        for (const key of group.resetFilters || []) delete next[key];
-        return next;
+      observeOptions() {
+        this._observer.disconnect();
+        for (const el of [this.$el, this.$refs.track, this.$refs.options]) {
+          if (el) this._observer.observe(el);
+        }
+        this.measure();
       },
-      choose(item) {
-        this.$emit('apply', this.changeGroup(this.filters, this.primary, item.all ? [] : [item.value]));
-      },
-      remove(group) {
-        this.commit(this.changeGroup(this.filters, group, []));
-      },
-      commit(next) {
-        this.$emit('apply', next);
-        this.$refs.trigger.focus({ preventScroll: true });
-      },
-      switchGroup(key) {
-        this.active = key;
-        this.needle = '';
-      },
-      async open(key) {
-        this.draft = { ...this.filters };
-        this.switchGroup(key ?? this.chips[0]?.key ?? this.primary.key);
-        await this.$nextTick();
-        this.$refs.picker.showModal();
+      measure() {
+        if (!this.$el.offsetWidth) {
+          this.$refs.picker?.close();
+          return;
+        }
         this.position();
-        this.$refs.picker.querySelector('nav [aria-pressed=true]')?.focus({ preventScroll: true });
+        const { track, options } = this.$refs;
+        if (!track || !options) return;
+        // 以外层可用宽度判断，箭头出现后不再压缩下一次测量的基准。
+        this.scrollable = options.scrollWidth > track.parentElement.clientWidth + 1;
+        this.syncScroll();
+      },
+      syncScroll() {
+        const track = this.$refs.track;
+        if (!track) return;
+        this.atStart = track.scrollLeft < 1;
+        this.atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
+      },
+      scroll(direction) {
+        const track = this.$refs.track;
+        track.scrollBy({ left: direction * Math.max(80, track.clientWidth * .72) });
+      },
+      open() {
+        const picker = this.$refs.picker;
+        if (picker.open || this.saving) return;
+        picker.showModal();
+        this.menuOpen = true;
+        this.position();
+        picker.querySelector('[aria-current=true]')?.focus({ preventScroll: true });
       },
       position() {
         const picker = this.$refs.picker;
         if (!picker?.open) return;
         const anchor = this.$refs.trigger.getBoundingClientRect();
-        picker.style.left = Math.max(8, Math.min(anchor.right, window.innerWidth - 8) - picker.offsetWidth) + 'px';
-        picker.style.top = Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - picker.offsetHeight - 8)) + 'px';
+        const top = anchor.bottom + 6;
+        const above = anchor.top - picker.offsetHeight - 6;
+        picker.style.left = Math.max(8, Math.min(anchor.left, window.innerWidth - picker.offsetWidth - 8)) + 'px';
+        const limit = window.innerHeight - picker.offsetHeight - 8;
+        picker.style.top = Math.max(8, top > limit && above >= 8 ? above : Math.min(top, limit)) + 'px';
       },
-      close() {
+      navigate(event) {
+        const buttons = [...this.$refs.picker.querySelectorAll('button')];
+        const offset = event.key === 'ArrowDown' ? 1 : -1;
+        const index = (buttons.indexOf(document.activeElement) + offset + buttons.length) % buttons.length;
+        buttons[index]?.focus();
+      },
+      expand(key) {
         this.$refs.picker?.close();
-        this.draft = null;
+        // 原生 close 事件异步派发，切换分类后立即按 Esc 也应能收起选项。
+        this.menuOpen = false;
+        this.$emit('expand', key);
+        this.$nextTick(() => {
+          const track = this.$refs.track;
+          const button = track?.querySelector('[aria-pressed=true]') || track?.querySelector('button');
+          if (button) {
+            button.focus({ preventScroll: true });
+            track.scrollLeft = button.offsetLeft - 5;
+          } else this.$refs.trigger?.focus({ preventScroll: true });
+        });
       },
-      toggle(value) {
-        const current = this.draft[this.active] || [];
-        const values = current.includes(value) ? current.filter(entry => entry !== value)
-          : this.category.single ? [value] : [...current, value];
-        this.draft = this.changeGroup(this.draft, this.category, values);
-      },
-      apply() {
-        const next = this.draft;
-        this.close();
-        this.commit(next);
+      choose(option) {
+        const group = this.category;
+        if (!group || this.saving) return;
+        const current = this.selected;
+        let values = [];
+        if (!option.all) {
+          if (current.includes(option.value)) values = current.filter(value => value !== option.value);
+          else values = group.single ? [option.value] : [...current, option.value];
+        }
+        // 全选等同不限。部分分组还可声明一组互补选项，如有反馈和暂无反馈。
+        if (!group.single && values.length && (
+          (group.options.length > 1 && group.options.every(item => values.includes(item.value))) ||
+          (group.allWhen?.length && group.allWhen.every(value => values.includes(value)))
+        )) values = [];
+        this.$emit('apply', changeGroup(this.filters, group, values));
       }
     },
     template: `
-      <div class="eva-list-filters">
+      <div class="eva-list-filters" @keydown.esc="category && !menuOpen && expand(null)">
         <div class="eva-list-tools">
-          <div v-if="showQuick" class="eva-list-quick" role="group" :aria-label="primary.label">
-            <button v-for="item in quick" :key="item.all ? 'all' : 'value-' + item.value" type="button" :disabled="saving" @click="choose(item)"
-              :aria-pressed="item.all ? !filters[primary.key] : !!filters[primary.key]?.includes(item.value)">
-              {{ item.label }}<b v-if="item.count != null">{{ item.count }}</b>
-            </button>
-          </div>
-          <label v-if="placeholder" class="eva-management-list-search">
-            <i class="ri-search-line" aria-hidden="true"></i>
-            <input ref="search" type="search" :aria-label="placeholder" :placeholder="placeholder" :value="search"
-              maxlength="100" autocomplete="off" :disabled="saving" @keydown.enter.prevent="$emit('reload')"
-              @input="$emit('search', $event)" @compositionend="$emit('search', $event)">
-          </label>
-          <button v-if="groups.length" type="button" ref="trigger" class="eva-list-more" aria-haspopup="dialog" :aria-expanded="!!draft"
-            :class="{ 'is-used': count || draft }" :disabled="saving" @click="open()">
-            <i class="ri-equalizer-line" aria-hidden="true"></i>筛选<b v-if="count">{{ count }}</b>
+          <button v-if="groups.length" type="button" ref="trigger" class="eva-list-more" aria-haspopup="dialog"
+            :aria-expanded="menuOpen" :class="{ 'is-used': category || menuOpen }" :disabled="saving" @click="open">
+            <i :class="category?.icon || 'ri-equalizer-line'" aria-hidden="true"></i>
+            <span>{{ category?.label || '筛选' }}</span><b v-if="!category && count">{{ count }}</b>
             <i class="ri-arrow-down-s-line" aria-hidden="true"></i>
           </button>
-          <button ref="refresh" class="eva-list-reload" type="button" title="刷新列表" aria-label="刷新列表" :disabled="loading || saving" @click="$emit('reload')">
-            <i class="ri-refresh-line" aria-hidden="true"></i>
-          </button>
-        </div>
-        <div v-if="chips.length" class="eva-list-chosen" :inert="saving">
-          <span v-for="chip in chips.slice(0, limit)" :key="chip.key" class="eva-list-chip">
-            <button type="button" :title="chip.label + ' ' + chip.text" @click="open(chip.key)">
-              <span>{{ chip.label }}</span><strong>{{ chip.text }}</strong>
-            </button>
-            <button type="button" :aria-label="'移除' + chip.label" @click="remove(chip)"><i class="ri-close-line" aria-hidden="true"></i></button>
-          </span>
-          <button type="button" v-if="chips.length > limit" class="eva-list-extra"
-            :aria-label="'还有 ' + (chips.length - limit) + ' 组筛选'" @click="open(chips[limit].key)">+{{ chips.length - limit }}</button>
-          <button type="button" @click="commit({})">清空筛选</button>
-        </div>
-        <dialog ref="picker" class="eva-list-picker" :aria-label="'筛选' + itemName" @click.self="close" @cancel.prevent="close">
-          <div v-if="draft && category" class="eva-list-picker-inner">
-            <header>
-              <strong><i class="ri-equalizer-line" aria-hidden="true"></i>筛选{{ itemName }}</strong>
-              <button type="button" aria-label="关闭筛选" @click="close"><i class="ri-close-line" aria-hidden="true"></i></button>
-            </header>
-            <div class="eva-list-pick-body">
-              <nav aria-label="筛选分类">
-                <button v-for="group in groups" :key="group.key" type="button" :aria-pressed="active === group.key"
-                  @click="switchGroup(group.key)">
-                  {{ group.label }}<b v-if="draft[group.key]">{{ draft[group.key].length }}</b>
-                  <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
-                </button>
-              </nav>
-              <div class="eva-list-choices" :key="active">
-                <label v-if="category.searchable || category.options.length > 6" class="eva-management-list-search">
-                  <i class="ri-search-line" aria-hidden="true"></i>
-                  <input v-model="needle" type="search" :placeholder="'查找' + category.label" :aria-label="'查找' + category.label">
-                </label>
-                <div class="eva-list-options" role="group" :aria-label="category.label">
-                  <button v-for="option in choices" :key="option.value" type="button" :title="option.label"
-                    :aria-pressed="!!draft[active]?.includes(option.value)" @click="toggle(option.value)">
-                    <i class="ri-check-line" aria-hidden="true"></i><span>{{ option.label }}</span><small v-if="option.count != null">{{ option.count }}</small>
+          <button v-if="count && !category" type="button" class="eva-list-clear" aria-label="清空筛选" title="清空筛选"
+            :disabled="saving" @click="$emit('apply', {}); $refs.trigger.focus()"><i class="ri-filter-off-line" aria-hidden="true"></i></button>
+
+          <div v-if="category" :key="active" class="eva-list-strip" role="group" :aria-label="category.label">
+            <label v-if="searchable" class="eva-management-list-search">
+              <i class="ri-search-line" aria-hidden="true"></i>
+              <input type="search" v-model="needle" :placeholder="'找' + category.label" :aria-label="'查找' + category.label">
+            </label>
+            <div class="eva-list-rail">
+              <button v-if="scrollable" type="button" aria-label="上一组选项" :disabled="atStart" @click="scroll(-1)">
+                <i class="ri-arrow-left-s-line" aria-hidden="true"></i>
+              </button>
+              <div class="eva-list-track" ref="track" @scroll.passive="syncScroll">
+                <div class="eva-list-values" ref="options">
+                  <button v-for="option in choices" :key="option.all ? 'all' : 'option-' + option.value"
+                    type="button" :disabled="saving" :title="option.label" @click="choose(option)"
+                    :aria-pressed="option.all ? !selected.length : selected.includes(option.value)">
+                    <i v-if="!option.all && selected.includes(option.value)" class="ri-check-line" aria-hidden="true"></i>
+                    <span>{{ option.label }}</span><small v-if="option.count != null">{{ option.count }}</small>
                   </button>
-                  <p v-if="!choices.length">没有匹配选项</p>
+                  <span v-if="!choices.length">没有匹配选项</span>
                 </div>
               </div>
+              <button v-if="scrollable" type="button" aria-label="下一组选项" :disabled="atEnd" @click="scroll(1)">
+                <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+              </button>
             </div>
-            <footer>
-              <button type="button" @click="draft = {}; needle = ''">重置</button>
-              <button type="button" @click="close">取消</button>
-              <button type="button" class="eva-list-apply" aria-live="polite" @click="apply">{{ matches === null ? '应用筛选' : '查看 ' + matches + ' 条结果' }}</button>
-            </footer>
+            <button type="button" class="eva-list-fold" title="收起并保留筛选" @click="expand(null)">
+              <i class="ri-check-line" aria-hidden="true"></i>收起
+            </button>
+          </div>
+          <div class="eva-list-search-tools">
+            <label v-if="placeholder" class="eva-management-list-search">
+              <i class="ri-search-line" aria-hidden="true"></i>
+              <input ref="search" type="search" :aria-label="placeholder" :placeholder="placeholder" :value="search"
+                maxlength="100" autocomplete="off" :disabled="saving" @keydown.enter.prevent="$emit('reload')"
+                @input="$emit('search', $event)" @compositionend="$emit('search', $event)">
+            </label>
+            <button ref="refresh" type="button" class="eva-list-reload" title="刷新列表" aria-label="刷新列表" :disabled="loading || saving" @click="$emit('reload')">
+              <i class="ri-refresh-line" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+        <dialog ref="picker" class="eva-list-picker" aria-label="筛选分类" @click.self="$refs.picker.close()" @close="menuOpen = $event.target.open"
+          @keydown.down.prevent="navigate" @keydown.up.prevent="navigate">
+          <div>
+            <button v-for="group in groups" :key="group.key" type="button" :aria-current="active === group.key ? 'true' : undefined"
+              @click="expand(group.key)" :title="group.label">
+              <i :class="group.icon || 'ri-filter-3-line'" aria-hidden="true"></i>
+              <span>{{ group.label }}</span>
+              <b v-if="filters[group.key]?.length">{{ filters[group.key].length }}</b>
+              <i v-else-if="active === group.key" class="ri-check-line" aria-hidden="true"></i>
+            </button>
           </div>
         </dialog>
       </div>`
@@ -265,6 +288,7 @@
         meta: {},
         records: null,
         groups: [],
+        activeFilter: null,
         resultKey: '',
         items: [],
         checkedIds: [],
@@ -279,7 +303,7 @@
     },
 
     computed: {
-      // 既有服务端接口继续收发单值。仅在筛选面板内转为数组，保留各组默认值。
+      // 既有服务端接口继续收发单值。仅在展示时转为数组，保留各组默认值。
       filterGroups() {
         if (this.records) return this.groups;
         return (this.config.filters || []).map(group => {
@@ -312,6 +336,30 @@
           ...column,
           label: typeof column.label === 'function' ? column.label(this.filters) : column.label
         }));
+      },
+      // 没有独立列的分组可指定归属列。列被设置隐藏时，筛选仍能从首列访问。
+      headers() {
+        const columns = this.columns;
+        const keys = new Set(columns.map(column => column.key));
+        const groups = this.filterGroups.map(group => {
+          const column = group.column ?? group.key;
+          const values = this.selection[group.key] || [];
+          const labels = values.map(value => group.options.find(item => item.value === value)?.label ?? value);
+          return {
+            key: group.key, label: group.label, column: keys.has(column) ? column : columns[0]?.key,
+            text: labels.length > 1 ? labels[0] + ' +' + (labels.length - 1) : labels[0],
+            description: group.label + ' · ' + labels.join('、'), selected: values.length > 0
+          };
+        });
+        return columns.map(column => {
+          const assigned = groups.filter(group => group.column === column.key);
+          const selected = assigned.filter(group => group.selected && group.key !== this.activeFilter);
+          return {
+            ...column,
+            active: assigned.some(group => group.key === this.activeFilter),
+            primary: assigned[0], chip: selected[0], extra: selected.slice(1)
+          };
+        });
       },
       rows() {
         return this.items.map(item => ({
@@ -394,6 +442,13 @@
       resetSelection() {
         this.checkedIds = [];
         this.batchValue = '';
+      },
+
+      removeGroup(key) {
+        const group = this.filterGroups.find(item => item.key === key);
+        if (!group || this.saving) return;
+        this.applyFilters(changeGroup(this.selection, group, []));
+        this.$refs.bar.$refs.trigger?.focus({ preventScroll: true });
       },
 
       applyFilters(next) {
@@ -577,8 +632,8 @@
       <section class="eva-management-list" :aria-busy="loading || saving">
         <p v-if="!config" class="eva-management-list-notice is-error" role="alert">未配置列表数据源。</p>
         <template v-else>
-          <eva-filter-bar ref="bar" :groups="filterGroups" :filters="selection" :records="records" :totals="counts"
-            :item-name="itemName" :placeholder="config.search" :search="search" :loading="loading" :saving="saving"
+          <eva-filter-bar ref="bar" :active="activeFilter" :groups="filterGroups" :filters="selection" :records="records" :totals="counts"
+            @expand="activeFilter = $event" :placeholder="config.search" :search="search" :loading="loading" :saving="saving"
             @search="queueSearch" @apply="applyFilters" @reload="reload"></eva-filter-bar>
           <slot name="header" :meta="meta" :busy="loading || saving" :save="save"></slot>
           <div v-if="canBatch && selectedItems.length" class="eva-management-list-batch">
@@ -598,11 +653,29 @@
                 <th v-if="canBatch" scope="col" class="eva-management-list-check-cell">
                   <label class="eva-management-list-check"><input type="checkbox" :aria-label="'选择本页所有' + itemName" :checked="allChecked" :indeterminate.prop="partlyChecked" :disabled="!items.length || loading || saving" @change="selectPage($event.target.checked)"></label>
                 </th>
-                <th v-for="column in columns" :key="column.key" :data-col="column.key" scope="col" :class="{ 'is-sortable': column.sortable }" :aria-sort="sortState(column)">
-                  <button v-if="column.sortable" type="button" class="eva-management-list-sort" :disabled="saving" @click="changeSort(column.key)">
-                    {{ column.label }}<i v-if="sort === column.key" :class="order === 'desc' ? 'ri-arrow-down-line' : 'ri-arrow-up-line'" aria-hidden="true"></i>
-                  </button>
-                  <template v-else>{{ column.label }}</template>
+                <th v-for="column in headers" :key="column.key" :data-col="column.key" scope="col"
+                  :class="{ 'is-sortable': column.sortable, 'is-filtering': column.active }" :aria-sort="sortState(column)">
+                  <div class="eva-list-heading">
+                    <button v-if="column.sortable" type="button" class="eva-management-list-sort" :disabled="saving" @click="changeSort(column.key)">
+                      {{ column.label }}<i v-if="sort === column.key" :class="order === 'desc' ? 'ri-arrow-down-line' : 'ri-arrow-up-line'" aria-hidden="true"></i>
+                    </button>
+                    <span v-else>{{ column.label }}</span>
+                    <div v-if="column.chip" class="eva-list-applied">
+                      <button type="button" :title="column.chip.description" :aria-label="column.chip.description" :disabled="saving"
+                        @click="$refs.bar.expand(column.chip.key)">
+                        <span>{{ column.chip.text }}</span><i class="ri-filter-3-fill" aria-hidden="true"></i>
+                      </button>
+                      <button type="button" :aria-label="'移除' + column.chip.label" :disabled="saving" @click="removeGroup(column.chip.key)">
+                        <i class="ri-close-line" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                    <button v-if="column.extra.length" type="button" class="eva-list-extra" :disabled="saving"
+                      :title="column.extra.map(item => item.description).join('，')" :aria-label="'还有 ' + column.extra.length + ' 组条件'"
+                      @click="$refs.bar.open()">+{{ column.extra.length }}</button>
+                    <button v-if="column.primary && !column.chip && !column.active" type="button" class="eva-list-head-filter"
+                      :disabled="saving" :aria-label="'按' + column.primary.label + '筛选'" :title="'按' + column.primary.label + '筛选'"
+                      @click="$refs.bar.expand(column.primary.key)"><i class="ri-filter-3-line" aria-hidden="true"></i></button>
+                  </div>
                 </th>
                 <th v-if="hasDetails" scope="col" class="eva-management-list-end">操作</th>
               </tr>

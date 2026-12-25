@@ -648,7 +648,7 @@
   }
 }
 
-/* 让 Eva 原生页签和工具栏共享首行，已选条件从表格左侧起排。 */
+/* 原生页签和工具栏共享首行，筛选条件按需展开。 */
 .eva-management-pages .eva-tabbed-field {
   container: eva-pages / inline-size;
 }
@@ -662,7 +662,8 @@
 }
 .eva-management-pages .eva-tabset { position: relative; }
 .eva-management-pages .eva-tabset:has(> .eva-tabset-nav > :nth-child(2):last-child) > .eva-tabset-panel .eva-list-tools {
-  padding-left: calc(var(--eva-list-gutter) + var(--eva-list-tabs) + var(--eva-list-gap));
+  --eva-list-indent: calc(var(--eva-list-tabs) + var(--eva-list-gap));
+  padding-left: calc(var(--eva-list-gutter) + var(--eva-list-indent));
 }
 .eva-management-pages .eva-tabset-nav {
   display: flex;
@@ -739,162 +740,189 @@
   background: var(--eva-soft);
   color: var(--eva-list-muted, var(--eva-text-sub));
 }
-.eva-list-tools, .eva-list-quick, .eva-list-chosen, .eva-list-chip,
-.eva-list-picker :is(header, footer, strong) {
+.eva-list-tools, .eva-list-search-tools, .eva-list-strip, .eva-list-rail, .eva-list-values,
+.eva-list-heading, .eva-list-applied {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 .eva-list-tools {
-  height: var(--eva-list-nav);
+  min-height: var(--eva-list-nav);
   padding: 0 var(--eva-list-gutter);
-  gap: 8px;
+  gap: 10px;
   color: var(--eva-list-muted);
 }
-.eva-list-quick {
+.eva-list-tools .eva-list-more {
   position: relative;
-  gap: 3px;
-  padding-left: var(--eva-list-gap);
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.eva-list-quick::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  height: 20px;
-  width: 1px;
-  background: var(--eva-border);
-}
-.eva-list-quick button { padding: 0 9px; }
-.eva-list-quick button[aria-pressed=true], .eva-list-tools .eva-list-more.is-used {
-  color: var(--eva-list-accent-text, var(--eva-primary));
-  font-weight: 650;
-  background: var(--eva-list-tint);
-}
-.eva-list-quick button[aria-pressed=true] b, .eva-list-picker nav b {
-  background: var(--eva-list-highlight);
-  color: var(--eva-list-accent-text, var(--eva-primary));
-}
-.eva-list-tools .eva-management-list-search {
-  flex: 0 0 clamp(170px, 16vw, 246px);
-  margin-left: auto;
-}
-.eva-list-filters .eva-management-list-search { border-radius: 6px; font-size: 12px; }
-.eva-list-tools:not(:has(.eva-management-list-search)) > button:first-of-type { margin-left: auto; }
-.eva-list-tools > button {
-  flex-shrink: 0;
-  padding-inline: 9px;
-  border: 1px solid var(--eva-border);
+  flex: none;
+  min-height: 28px;
+  max-width: 170px;
+  border: 1px solid transparent;
   border-radius: 6px;
 }
-.eva-list-tools .eva-list-reload { width: 30px; padding: 0; font-size: 15px; }
-.eva-list-tools .eva-list-more.is-used { border-color: var(--eva-list-highlight); }
-.eva-list-more b { background: var(--eva-list-accent-text, var(--eva-primary)); color: var(--eva-on-primary); }
-.eva-list-chosen { padding: 2px var(--eva-list-gutter) 9px; gap: 7px; color: var(--eva-list-accent-text, var(--eva-primary)); }
-.eva-list-chosen button { min-height: 24px; font-size: 12px; padding-inline: 7px; }
-.eva-list-chip {
-  min-width: 0;
-  border: 1px solid color-mix(in srgb, var(--eva-list-highlight), var(--eva-border));
-  background: color-mix(in srgb, var(--eva-list-tint) 55%, var(--eva-surface));
-  border-radius: 5px;
+.eva-management-pages .eva-tabset:has(> .eva-tabset-nav > :nth-child(2):last-child) .eva-list-more::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -9px;
+  width: 1px;
+  height: 18px;
+  background: var(--eva-border);
 }
-.eva-list-chip button:first-child { min-width: 0; padding-right: 2px; }
-.eva-list-chip button:last-child { padding-inline: 6px; }
-.eva-list-chip span, .eva-list-chip i { color: var(--eva-list-muted, var(--eva-text-sub)); }
-.eva-list-chip strong { max-width: 165px; font-weight: 600; }
-.eva-list-chip strong, .eva-list-options span {
+.eva-list-more span, .eva-list-picker span, .eva-list-values button span,
+.eva-list-heading > span, .eva-list-applied span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.eva-list-chosen .eva-list-extra { background: var(--eva-list-tint); font-weight: 600; }
-.eva-list-chip button:hover { background: var(--eva-list-highlight); }
+.eva-list-more i:first-child { font-size: 15px; }
+.eva-list-more[aria-expanded=true] i:last-child { transform: rotate(180deg); }
+.eva-list-tools .eva-list-more:is(.is-used,:hover) {
+  color: var(--eva-list-accent-text);
+  background: var(--eva-list-tint);
+  border-color: var(--eva-list-highlight);
+}
+.eva-list-more b { display: none; }
+.eva-list-picker b, .eva-list-more b { background: var(--eva-list-highlight); color: var(--eva-list-accent-text); }
+.eva-list-tools .eva-list-clear { margin-left: -8px; padding: 0 4px; font-size: 15px; }
+.eva-list-search-tools { gap: 8px; margin-inline-start: auto; flex: none; }
+.eva-list-search-tools .eva-management-list-search { width: clamp(166px, 16vw, 238px); }
+.eva-list-tools .eva-management-list-search { border-radius: 6px; font-size: 12px; }
+.eva-list-search-tools .eva-list-reload {
+  width: 30px;
+  padding: 0;
+  font-size: 15px;
+  border: 1px solid var(--eva-border);
+  border-radius: 6px;
+}
 
-/* 使用原生对话框进入顶层，避免被后台滚动区域截断。 */
+/* 浮层里只列分类。选项在工具栏内切换，防止遮住表格。 */
 .eva-list-picker {
   position: fixed;
   inset: auto;
   margin: 0;
   padding: 0;
-  width: min(434px, 100vw - 16px);
-  max-width: none;
-  max-height: none;
+  width: max-content;
+  min-width: min(158px, 100vw - 16px);
+  max-width: min(260px, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   border: 1px solid var(--eva-border);
   border-radius: 10px;
-  color: var(--eva-text);
   background: var(--eva-surface);
-  box-shadow: 0 8px 32px #1b30481a, 0 2px 6px #1b30480a;
-  overflow: hidden;
-}
-.eva-list-picker::backdrop { background: #153c4503; }
-.eva-list-picker-inner { display: grid; grid-template-rows: 42px 1fr 49px; height: min(355px, 100dvh - 18px); }
-.eva-list-picker :is(header, footer) { padding: 0 14px; gap: 6px; }
-.eva-list-picker header { border-bottom: 1px solid var(--eva-border); justify-content: space-between; }
-.eva-list-picker strong { gap: 8px; font-weight: 650; }
-.eva-list-picker strong i { color: var(--eva-list-accent-text, var(--eva-primary)); }
-.eva-list-picker header button { padding: 0 4px; color: var(--eva-list-muted, var(--eva-text-sub)); font-size: 16px; }
-.eva-list-pick-body { min-height: 0; display: grid; grid-template-columns: 132px minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
-.eva-list-picker nav, .eva-list-options { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.eva-list-picker nav {
-  padding: 9px 7px;
-  background: color-mix(in srgb, var(--eva-soft) 70%, var(--eva-surface));
-  border-right: 1px solid var(--eva-border);
-}
-.eva-list-picker nav button, .eva-list-options button {
-  width: 100%;
-  justify-content: flex-start;
-  padding: 0 8px;
-  min-height: 34px;
   color: var(--eva-list-muted);
+  box-shadow: 0 9px 29px #27384916, 0 2px 6px #27384908;
 }
-.eva-list-picker nav button { padding-left: 11px; }
-.eva-list-picker nav button[aria-pressed=true] {
-  background: var(--eva-list-tint);
-  color: var(--eva-list-accent-text, var(--eva-primary));
-  font-weight: 650;
-}
-.eva-list-picker nav b, .eva-list-picker nav i:only-child { margin-left: auto; }
-.eva-list-picker nav b { border-radius: 10px; }
-.eva-list-picker nav i { color: var(--eva-list-muted, var(--eva-text-sub)); }
-.eva-list-choices {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 9px 5px 12px;
-}
-.eva-list-choices .eva-management-list-search { flex: none; }
-.eva-list-options { padding: 2px 4px; }
-.eva-list-options button { min-height: 32px; gap: 9px; color: var(--eva-text); }
-.eva-list-options i {
-  display: grid;
-  place-items: center;
-  flex: none;
-  height: 14px;
-  width: 14px;
-  border: 1px solid var(--eva-list-control-border);
-  border-radius: 4px;
-  color: transparent;
-}
-.eva-list-options button[aria-pressed=true] { color: var(--eva-list-accent-text, var(--eva-primary)); font-weight: 600; }
-.eva-list-options button[aria-pressed=true] i {
-  background: var(--eva-primary);
-  border-color: var(--eva-primary);
-  color: var(--eva-on-primary);
-}
-.eva-list-options small { margin-left: auto; font-size: 11px; color: var(--eva-list-muted, var(--eva-text-sub)); font-weight: 400; }
-.eva-list-options p { color: var(--eva-list-muted, var(--eva-text-sub)); padding: 10px 8px; }
-.eva-list-picker footer { border-top: 1px solid var(--eva-border); }
-.eva-list-picker footer button:first-child { margin-right: auto; color: var(--eva-list-accent-text, var(--eva-primary)); }
-.eva-list-picker .eva-list-apply {
-  background: color-mix(in srgb, var(--eva-primary) 84%, var(--eva-text));
-  color: var(--eva-on-primary);
-  font-weight: 600;
-  padding: 0 14px;
+.eva-list-picker::backdrop { background: transparent; }
+.eva-list-picker > div { padding: 5px; }
+.eva-list-picker button {
+  width: 100%;
+  min-height: 33px;
+  padding-inline: 11px;
+  justify-content: flex-start;
+  gap: 9px;
   border-radius: 6px;
+  color: var(--eva-text);
 }
-.eva-list-picker .eva-list-apply:hover { background: var(--eva-list-fill); color: var(--eva-on-primary); }
+.eva-list-picker button i { font-size: 15px; color: var(--eva-list-muted); }
+.eva-list-picker button > :last-child:not(span) { margin-left: auto; }
+.eva-list-picker button:is([aria-current=true],:hover,:focus-visible) {
+  background: var(--eva-list-tint);
+  color: var(--eva-list-accent-text);
+}
+.eva-list-picker button:is([aria-current=true],:hover,:focus-visible) i { color: inherit; }
+.eva-list-strip { gap: 7px; }
+.eva-list-strip .eva-management-list-search { flex: none; width: 116px; min-height: 27px; }
+.eva-list-rail { flex: 1 1 auto; }
+.eva-list-rail > button { width: 20px; flex: none; padding: 0; font-size: 15px; }
+.eva-list-track {
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.eva-list-track::-webkit-scrollbar { display: none; }
+.eva-list-values { gap: 4px; width: max-content; }
+.eva-list-values > span { font-size: 12px; white-space: nowrap; }
+.eva-list-values button { min-height: 27px; max-width: 220px; border-radius: 6px; }
+.eva-list-values button:focus-visible { outline-offset: -2px; }
+.eva-list-values button[aria-pressed=true] {
+  color: var(--eva-list-accent-text);
+  background: var(--eva-list-tint);
+  font-weight: 600;
+}
+.eva-list-values small { color: var(--eva-text-sub); font-size: 11px; font-variant-numeric: tabular-nums; }
+.eva-list-values button[aria-pressed=true] small { color: inherit; }
+.eva-list-strip .eva-list-fold {
+  min-height: 24px;
+  padding: 0 7px 0 11px;
+  border-inline-start: 1px solid var(--eva-border);
+  border-radius: 0 5px 5px 0;
+  gap: 4px;
+  font-size: 12px;
+}
+.eva-list-fold i { color: var(--eva-primary); font-size: 14px; }
 
+/* 只在悬停、键盘聚焦或已筛选时显示列入口，独立保留排序按钮。 */
+.eva-list-heading { position: relative; gap: 5px; }
+.eva-list-heading button:not(.eva-management-list-sort) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  color: var(--eva-list-accent-text);
+  min-height: 21px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 550;
+  min-width: 0;
+}
+.eva-list-heading button:not(.eva-management-list-sort):hover { background: var(--eva-list-highlight); }
+.eva-list-heading .eva-list-head-filter { opacity: 0; }
+th:hover .eva-list-head-filter, .eva-list-head-filter:focus-visible { opacity: 1; }
+.eva-list-applied, .eva-list-heading button.eva-list-extra {
+  border-radius: 5px;
+  background: var(--eva-list-highlight);
+  color: var(--eva-list-accent-text);
+}
+.eva-list-applied { max-width: 148px; }
+.eva-list-applied button:first-child i { display: none; }
+.eva-list-heading .eva-list-applied button:first-child { padding: 0 2px 0 6px; }
+.eva-list-heading .eva-list-applied button:last-child { flex: none; padding-inline: 3px; }
+.eva-list-heading .eva-list-applied button:hover { background: var(--eva-list-tint); }
+@container eva-management-list (min-width: 761px) {
+  .eva-list-heading { container: eva-list-heading / inline-size; }
+  .eva-management-list-table th.is-filtering {
+    box-shadow: inset 0 -2px var(--eva-primary);
+    background: var(--eva-list-tint);
+    color: var(--eva-list-accent-text);
+  }
+}
+@container eva-list-heading (max-width: 118px) {
+  .eva-list-heading .eva-list-applied button:first-child { padding-inline: 3px; }
+  .eva-list-applied button:first-child i { display: inline; }
+  .eva-list-applied { position: relative; flex: none; }
+  .eva-list-applied button:first-child span { display: none; }
+  /* 窄列保留排序与重选入口。悬停或聚焦时，移除键向左展开，不挪动指针下的按钮。 */
+  .eva-list-heading .eva-list-applied button:last-child {
+    display: none;
+    position: absolute;
+    inset-inline-end: 100%;
+    background: var(--eva-list-highlight);
+  }
+  .eva-list-heading .eva-list-applied:is(:hover, :focus-within) button:last-child { display: inline-flex; }
+}
+@container eva-list-heading (max-width: 88px) {
+  .eva-list-heading .eva-list-head-filter, .eva-list-heading .eva-list-applied { position: absolute; right: 0; }
+  .eva-list-heading .eva-list-head-filter { background: var(--eva-soft); }
+  .eva-list-heading .eva-list-applied { background: var(--eva-surface); }
+  .eva-list-heading .eva-list-applied button:first-child { background: var(--eva-list-highlight); }
+  .eva-list-heading:has(.eva-list-applied) > span, .eva-list-heading:has(.eva-list-applied) > .eva-management-list-sort { max-width: calc(100% - 19px); overflow: hidden; }
+}
 /* 批量工具只在勾选后出现，留出搜索和筛选空间。 */
 .eva-management-list-batch { justify-content: end; padding: 0 var(--eva-list-gutter) 9px; }
 .eva-management-list-batch .eva-management-list-checked { margin-right: auto; }
@@ -903,12 +931,14 @@
 }
 @container eva-management-list (max-width: 1140px) {
   .eva-list-filters { --eva-list-gutter: 11px; --eva-list-tabs: 130px; --eva-list-gap: 10px; }
-  .eva-list-tools { gap: 5px; }
-  .eva-list-quick { gap: 0; }
-  .eva-list-quick button { padding-inline: 6px; gap: 4px; }
+  .eva-list-tools { gap: 8px; }
+  .eva-list-values { gap: 1px; }
+  .eva-list-values button { padding-inline: 6px; gap: 4px; font-size: 12px; }
+  .eva-list-strip { gap: 4px; }
+  .eva-list-search-tools .eva-management-list-search { width: 156px; }
 }
-@container eva-management-list (max-width: 949px) {
-  .eva-list-tools .eva-management-list-search { flex-basis: clamp(168px,32vw,275px); }
+@container eva-management-list (min-width: 761px) and (max-width: 930px) {
+  .eva-list-tools:has(.eva-list-strip) .eva-list-search-tools .eva-management-list-search { width: 124px; }
 }
 @container eva-pages (max-width: 760px) {
   .eva-management-pages .eva-tabset { --eva-list-tabs: 86px; }
@@ -917,27 +947,40 @@
 }
 @container eva-management-list (max-width: 760px) {
   .eva-list-filters { --eva-list-tabs: 86px; }
-  .eva-list-tools .eva-list-reload:not(:only-child), .eva-list-more i:last-child { display: none; }
-  .eva-list-tools .eva-management-list-search { flex: 1; padding-inline: 6px; }
-  .eva-list-tools .eva-list-more { gap: 4px; padding-inline: 6px; font-size: 12px; }
-  .eva-list-chosen { gap: 5px; }
-  .eva-list-chip strong { max-width: 100px; }
-  .eva-list-picker .eva-list-pick-body { grid-template-columns: 113px minmax(0,1fr); }
-  .eva-list-picker nav button { padding-inline: 6px; }
-  .eva-list-choices { padding-left: 7px; }
-  .eva-list-options button { padding-inline: 4px; }
+  .eva-list-tools { flex-wrap: wrap; gap: 0 7px; }
+  .eva-list-tools .eva-list-more { max-width: 45%; padding-inline: 5px; gap: 4px; font-size: 12px; height: 28px; margin-block: calc((var(--eva-list-nav) - 28px) / 2); }
+  .eva-list-more b { display: inline-flex; }
+  .eva-list-tools .eva-list-clear { margin-left: 0; width: 16px; padding: 0; }
+  .eva-list-search-tools { flex: 1 1 0; justify-content: end; }
+  .eva-list-search-tools .eva-management-list-search { width: 100%; flex: 1; padding-inline: 6px; }
+  .eva-list-search-tools .eva-list-reload:not(:only-child) { display: none; }
+  .eva-list-heading > :is(button.eva-list-head-filter,.eva-list-applied,button.eva-list-extra) { display: none; }
+  .eva-list-strip {
+    order: 3;
+    flex: 0 0 calc(100% + var(--eva-list-indent, 0px));
+    margin-inline-start: calc(-1 * var(--eva-list-indent, 0px));
+    padding-block: 6px 7px;
+    border-top: 1px solid var(--eva-border);
+  }
+  .eva-list-strip .eva-management-list-search { width: 94px; padding-inline: 6px; }
+  .eva-list-strip .eva-management-list-search > i { display: none; }
+  .eva-list-strip .eva-list-fold { padding-inline: 6px 3px; }
+  .eva-list-values button { padding-inline: 5px; gap: 3px; }
 }
-@container eva-management-list (max-width: 365px) {
-  .eva-list-filters { --eva-list-gutter: 7px; --eva-list-gap: 5px; }
-  .eva-list-tools i:not(.eva-list-reload i) { display: none; }
-  .eva-list-chip strong { max-width: 72px; }
+@container eva-management-list (max-width: 410px) {
+  .eva-list-fold i, .eva-list-search-tools .eva-management-list-search > i { display: none; }
+}
+@container eva-management-list (max-width: 360px) {
+  .eva-list-more i:first-child { display: none; }
+  .eva-list-tools .eva-list-more { max-width: 52%; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .eva-list-picker[open], .eva-list-choices, .eva-list-chosen, .eva-management-list-table tbody {
-    animation: eva-list-enter .16s ease-out;
-  }
+  .eva-list-picker[open], .eva-list-strip, .eva-management-list-table tbody { animation: eva-list-enter .16s ease-out; }
   .eva-list-filters button { transition: color .15s, background-color .15s; }
+  .eva-list-head-filter { transition: opacity .15s; }
+  .eva-list-track { scroll-behavior: smooth; }
+  /* 首帧保留可读内容，后台窗口限帧时不会停在一张空表上。 */
   @keyframes eva-list-enter {
-    from { opacity: 0; transform: translateY(4px); }
+    from { opacity: .78; transform: translateY(3px); }
   }
 }
