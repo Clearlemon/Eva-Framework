@@ -80,7 +80,37 @@ window.EvaManagementLists.my_records = () => ({
 - `columns` 可用数组或接收当前筛选值的函数。每列声明 `key`、`label`，也可设置 `width`、`sortable` 或 `value(item, filters)`。`title` 类型接收 `{ text, note }`，`status` 接收 `{ text, tone }`，`time` 接收 `{ text, dateTime }`。设置 `search` 文案即可显示搜索框。
 - `batchActions(items)` 提供 `{ value, label, disabled }` 选项，`applyBatch(action, items, signal)` 执行业务操作。`details(item)` 提供详情标题、字段和动作，`applyDetail(action, item, signal)` 处理动作。操作可返回 `{ message, error }`。数据访问及权限校验由业务接口负责。
 
-Eva 演示容器的「管理菜单 → 默认示例」使用虚构的文档清单演示文本搜索、状态与分类筛选以及批量归档。
+### 分组筛选和本地分页
+
+管理列表将第一组常用条件放在工具栏，窄屏或选项太多时收进「筛选」。面板内的改动在确认后生效，取消或按 Esc 会放弃本次修改。已选条件最多占一行。勾选记录后显示批量操作。
+
+服务端分页继续使用上面的 `filters` 和 `items`。每组默认单选，`default` 或首个选项作为重置值。切换分组时可用 `resetFilters` 指定要重置的组键，并用 `resetSearch` 清空搜索词。列表按接口返回的 `counts` 显示数量。
+
+小型本地清单可让 `load` 返回搜索后的完整 `records` 和 `groups`，无需再声明服务端 `filters`，也不要提前分页。每条记录需要稳定的 `id`。筛选组的 `key` 对应记录中的同名属性，可以是单值或数组。
+
+```js
+window.EvaManagementLists.documents = () => ({
+  itemName: '文档',
+  search: '搜索文档标题',
+  columns: [{ key: 'title', label: '标题' }],
+  load({ search }) {
+    const records = [{ id: 1, title: '快速开始', tags: ['guide'] }];
+    return {
+      records: records.filter(item => item.title.includes(search)),
+      groups: [{
+        key: 'tags', label: '分类', searchable: true,
+        options: [{ value: 'guide', label: '指南' }, { value: 'reference', label: '参考' }]
+      }]
+    };
+  }
+});
+```
+
+同组任一值匹配即可，跨组条件需同时满足。面板根据完整集合实时计算匹配条数。组设置 `single: true` 可限制单选，`searchable: true` 可开启选项搜索。超过六项时自动显示搜索框。数据源可实现 `invalidate()` 在点击刷新时清除缓存。
+
+封装 Vue 字段时，可通过 `header`、`row-actions` 和 `detail` 插槽扩展工具栏下方、行操作与详情。使用 `#cell-title="{ item, value, open }"` 自定义 `title` 列，其他列将后缀换成列键。详情按钮调用 `open(item, $event)`。未提供插槽的列沿用默认渲染。
+
+Eva 演示容器的「管理菜单 → 默认示例」使用虚构的文档清单演示文本搜索、状态、分类与维护小组筛选以及批量归档。
 
 ## 菜单分组样式
 

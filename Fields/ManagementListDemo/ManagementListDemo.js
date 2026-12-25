@@ -21,22 +21,19 @@
     { value: 'archive', label: '归档', verb: '归档', from: 'ready', to: 'archived' },
     { value: 'restore', label: '取消归档', verb: '取消归档', from: 'archived', to: 'ready', primary: true }
   ];
-  const filters = [
-    {
-      key: 'status',
-      label: '文档状态',
-      options: [{ value: 'all', label: '全部' }, ...Object.entries(statuses).map(([value, status]) => ({ value, label: status.text }))]
-    },
-    {
-      key: 'category',
-      label: '文档分类',
-      options: [{ value: 'all', label: '全部' }, { value: '使用指南', label: '使用指南' }, { value: '参考资料', label: '参考资料' }]
-    }
-  ];
-
-  function matches(record, key, value) {
-    return value === 'all' || record[key] === value;
+  // 在本地完整集合上筛选，Eva 负责联动计数、排序和分页。
+  function fieldOptions(key) {
+    return Array.from(new Set(samples.map(item => item[key])), value => ({ value, label: value }));
   }
+
+  const groups = [
+    {
+      key: 'status', label: '文档状态',
+      options: Object.entries(statuses).map(([value, status]) => ({ value, label: status.text }))
+    },
+    { key: 'category', label: '文档分类', options: fieldOptions('category') },
+    { key: 'owner', label: '维护小组', searchable: true, options: fieldOptions('owner') }
+  ];
 
   function apply(action, records) {
     const eligible = records.filter(record => record.status === action.from);
@@ -57,7 +54,6 @@
       },
       pageSize: field.page_size || 5,
       sort: { key: 'date', order: 'desc' },
-      filters,
       columns() {
         const columns = [
           { key: 'title', label: '文档标题', type: 'title', width: '25%', value: item => ({ text: item.title, note: item.id }) }
@@ -78,19 +74,7 @@
       load(query) {
         const term = query.search.toLowerCase();
         const matched = records.filter(record => [record.title, record.owner, record.id].some(value => value.toLowerCase().includes(term)));
-        const counts = Object.fromEntries(filters.map(group => {
-          const other = group.key === 'status' ? 'category' : 'status';
-          return [group.key, Object.fromEntries(group.options.map(option => [
-            option.value,
-            matched.filter(record => matches(record, group.key, option.value) && matches(record, other, query.filters[other])).length
-          ]))];
-        }));
-        const filtered = matched.filter(record => matches(record, 'status', query.filters.status) && matches(record, 'category', query.filters.category));
-        filtered.sort((a, b) => query.order === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date));
-        const pages = Math.max(1, Math.ceil(filtered.length / query.pageSize));
-        const page = Math.min(query.page, pages);
-        const offset = (page - 1) * query.pageSize;
-        return { items: filtered.slice(offset, offset + query.pageSize), counts, page, pages, total: filtered.length };
+        return { records: matched, groups };
       },
       batchActions(items) {
         return actions
