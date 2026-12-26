@@ -251,81 +251,60 @@
       var t = window.EvaI18n.t;
       var tv = window.EvaI18n.tv;
 
-      var searchResults = Vue.computed(function () {
-        var q = searchQuery.value.trim().toLowerCase();
-        if (!q) { return []; }
-        var hit = function (v) {
-          return (tv(v) || '').toLowerCase().indexOf(q) !== -1;
-        };
-        var out = [];
-        sections.forEach(function (s) {
-          var sHit = hit(s.title);
-          (s.fields || []).forEach(function (f) {
-            if (sHit || hit(f.title) || hit(f.desc)) {
-              out.push({ id: f.id, sectionId: s.id, label: tv(f.title) || f.id, desc: tv(f.desc) || '', icon: s.icon, parent: tv(s.title) });
-            }
-            // 手风琴子字段保留完整路径，搜索结果可直接打开所属面板。
-            function walkAccordion(field, value, path, parent) {
-              if (field.type !== 'accordion' || field.disabled) { return; }
-              var values = {};
-              (field.sections || []).forEach(function (panel, index) {
-                var id = panel.id != null && panel.id !== '' ? String(panel.id) : String(panel.key != null ? panel.key : index);
-                var children = Object.assign({}, (value || {})[id] || {});
-                (panel.fields || []).forEach(function (child) { if (!(child.id in children)) { children[child.id] = child.default !== undefined ? child.default : ''; } });
-                values[id] = children;
-              });
-              (field.sections || []).forEach(function (panel, index) {
-                if (panel.disabled || (panel.eva_dependency && !Dependency_Match_Group(panel.eva_dependency.visible, values))) { return; }
-                var id = panel.id != null && panel.id !== '' ? String(panel.id) : String(panel.key != null ? panel.key : index);
-                (panel.fields || []).forEach(function (child) {
-                  if (child.disabled || (child.eva_dependency && !Dependency_Match_Group(child.eva_dependency.visible, values[id]))) { return; }
-                  var childPath = path + '/' + encodeURIComponent(id) + '/' + encodeURIComponent(child.id);
-                  if (hit(child.title) || hit(child.desc) || hit(panel.title)) {
-                    out.push({ id: childPath, path: childPath, sectionId: s.id, label: tv(child.title) || child.id, desc: tv(child.desc) || '', icon: panel.icon || s.icon, parent: parent + ' / ' + tv(panel.title) });
-                  }
-                  walkAccordion(child, values[id][child.id], childPath, parent + ' / ' + tv(panel.title));
-                });
-              });
-            }
-            if (Field_Row_Show(f)) { walkAccordion(f, model[f.id], f.id, tv(f.title)); }
-          });
-        });
-        return out;
-      });
+      var cursor = Vue.ref(0);
+      var searchReturn = null;
+      var searchResults = Vue.computed(function () { return searchOpen.value ? ws.search(searchQuery.value) : []; });
+      Vue.watch(searchQuery, function () { cursor.value = 0; });
+
       function openSearch() {
-        // show_search => false：搜索入口和 Ctrl/⌘ + K 快捷键一起关掉。
-        if (ui.search === false) { return; }
+        if (ui.search === false) return;
+        searchReturn = document.activeElement;
         searchOpen.value = true;
         searchQuery.value = '';
-        Vue.nextTick(function () {
-          if (searchInput.value && searchInput.value.focus) { searchInput.value.focus(); }
-        });
+        cursor.value = 0;
+        Vue.nextTick(function () { searchInput.value?.focus(); });
       }
       function closeSearch() {
         searchOpen.value = false;
+        searchReturn?.focus?.({ preventScroll: true });
       }
-      function gotoResult(r) {
+      function gotoResult(row) {
+        if (!row) return;
         closeSearch();
-        var navigation = openMenu(r.sectionId) || selectTab(r.sectionId);
-        navigation.then(function (selected) {
-          if (!selected) return;
-          accordionSearchTarget.value = { path: r.path || r.id, reason: 'search', token: Date.now() };
-          if (r.path) { return; }
-          var host = pageContent.value;
-          var el = host && Array.from(host.querySelectorAll('[data-eva-field-id]')).find(function (node) { return node.dataset.evaFieldId === r.id; });
-          if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-        });
+        ws.locate(row.path || row.id);
       }
-      function onSearchEnter() {
-        var list = searchResults.value;
-        if (list.length) { gotoResult(list[0]); }
+      function onSearchEnter(event) {
+        if (!event.isComposing) gotoResult(searchResults.value[cursor.value]);
+      }
+      function stepSearch(delta) {
+        var length = searchResults.value.length;
+        if (!length) return;
+        cursor.value = (cursor.value + delta + length) % length;
+        Vue.nextTick(function () { document.getElementById('eva-result-' + cursor.value)?.scrollIntoView({ block: 'nearest' }); });
       }
       function onGlobalKey(e) {
-        if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+        if (e.defaultPrevented || e.isComposing || e.altKey) return;
+        var key = e.key.toLowerCase();
+        var dialog = document.querySelector('dialog[open]');
+        if (dialog) {
+          if ((e.ctrlKey || e.metaKey) && key === 's' && dialog.classList.contains('eva-workspace')) {
+            e.preventDefault();
+            if (!ws.preview) { ws.close(); ws.requestSave(); }
+          }
+          return;
+        }
+        if (window.EvaLayers.active(document)) return;
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && key === 's' && optionId) {
           e.preventDefault();
-          if (searchOpen.value) { closeSearch(); } else { openSearch(); }
-        } else if (e.key === 'Escape' && searchOpen.value) {
-          closeSearch();
+          if (!searchOpen.value) ws.requestSave();
+        } else if ((e.ctrlKey || e.metaKey) && key === 'k' && ui.search !== false) {
+          e.preventDefault();
+          if (searchOpen.value) closeSearch(); else openSearch();
+        } else if (key === 'escape') {
+          if (searchOpen.value) closeSearch();
+          else if (resetOpen.value) resetOpen.value = false;
+          else if (userOpen.value) closeUser();
+          else if (settingsOpen.value) closeSettings();
         }
       }
       Vue.onMounted(function () { document.addEventListener('keydown', onGlobalKey); });
@@ -653,12 +632,27 @@
 
       // 脏状态：当前 model 与上次保存快照不一致即为「有未保存更改」
       var savedSnapshot = Vue.ref(JSON.stringify(model));
-      Vue.provide('evaFormContext', { optionId: optionId, model: model, errors: fieldErrors, savedSnapshot: savedSnapshot, searchTarget: accordionSearchTarget, clearError: function (path, descendants) {
+      // Vue 只使被编辑字段的签名失效。保存、导入或冲突合并后才重建基线。
+      var baseline = Vue.computed(function () { return JSON.parse(savedSnapshot.value); });
+      var signatures = new Map();
+      var changedIds = Vue.computed(function () {
+        var base = baseline.value;
+        var ids = new Set(Object.keys(model).concat(Object.keys(base)));
+        return Array.from(ids).filter(function (id) {
+          if (!signatures.has(id)) {
+            var current = Vue.computed(function () { return JSON.stringify(model[id]); });
+            var saved = Vue.computed(function () { return JSON.stringify(baseline.value[id]); });
+            signatures.set(id, function () { return current.value !== saved.value; });
+          }
+          return signatures.get(id)();
+        });
+      });
+      Vue.provide('evaFormContext', { optionId: optionId, model: model, errors: fieldErrors, savedSnapshot: savedSnapshot, baseline: baseline, searchTarget: accordionSearchTarget, clearError: function (path, descendants) {
         Object.keys(fieldErrors).forEach(function (key) { if (key === path || (descendants && key.indexOf(path + '/') === 0)) { delete fieldErrors[key]; } });
       } });
       var manualSaves = Vue.shallowReactive(new Map());
       Vue.provide('evaManualSaves', manualSaves);
-      var isDirty = Vue.computed(function () { return JSON.stringify(model) !== savedSnapshot.value || Array.from(manualSaves.values()).some(function (participant) { return participant.isDirty(); }); });
+      var isDirty = Vue.computed(function () { return changedIds.value.length > 0 || Array.from(manualSaves.values()).some(function (participant) { return participant.isDirty(); }); });
       // 指南正文一次性平铺全部分组，锚点 id 沿用 eva-guide-<分组>-<小节>，
       // 这样 #eva-guide-fields-field-basic 之类的老链接仍然有效。
       var guideNavigation = window.EvaApp.guideNavigation(guide, menu, openGuideGroups);
@@ -719,18 +713,8 @@
         return fields.length === 1 && fields[0].type === 'html';
       });
 
-      function fieldDefault(f) { return (f.default !== undefined ? f.default : ''); }
-      function resetSection() {
-        var s = currentSection.value;
-        if (s && s.fields) { s.fields.forEach(function (f) { model[f.id] = fieldDefault(f); }); }
-        resetOpen.value = false;
-      }
-      function resetAll() {
-        sections.forEach(function (s) {
-          (s.fields || []).forEach(function (f) { model[f.id] = fieldDefault(f); });
-        });
-        resetOpen.value = false;
-      }
+      function resetSection() { resetOpen.value = false; ws.reset(false); }
+      function resetAll() { resetOpen.value = false; ws.reset(true); }
 
       // 字段宽度 → 12 栅格列跨度 class（默认整行；字段配置里写 width 即可多列并排）
       function fieldCol(f) {
@@ -756,10 +740,10 @@
       }
 
       // 功能：清除指定字段的错误提示。
-      function Clear_Field_Error(id) {
-        if (id && fieldErrors[id]) {
-          delete fieldErrors[id];
-        }
+      function Clear_Field_Error(id, nested) {
+        Object.keys(fieldErrors).forEach(function (key) {
+          if (key === id || (nested && key.startsWith(id + '/'))) delete fieldErrors[key];
+        });
       }
 
       // 功能：清空全部字段错误。
@@ -773,21 +757,7 @@
         if (!keys.length) { return; }
         var currentIds = currentSection.value ? (currentSection.value.fields || []).map(function (field) { return field.id; }) : [];
         var first = keys.find(function (key) { return currentIds.indexOf(key.split('/')[0]) !== -1; }) || keys[0];
-        var root = first.split('/')[0];
-        var section = sections.find(function (item) { return (item.fields || []).some(function (f) { return f.id === root; }); });
-        var navigation = section ? (openMenu(section.id) || selectTab(section.id)) : Vue.nextTick(function () { return true; });
-        navigation.then(function (selected) {
-          if (!selected) return;
-          if (first.indexOf('/') !== -1) {
-            accordionSearchTarget.value = { path: first, reason: 'error', token: Date.now() };
-            return;
-          }
-          var host = pageContent.value;
-          var el = host && Array.from(host.querySelectorAll('[data-eva-field-id]')).find(function (node) { return node.dataset.evaFieldId === first; });
-          if (el && el.scrollIntoView) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        });
+        ws.locate(first, 'error');
       }
 
       var fieldDependencies = window.EvaApp.fieldDependencies(model, dependencySources, fieldCol, Field_Error);
@@ -812,7 +782,13 @@
       var optionsSave = window.EvaApp.saveOptions(cfg, optionId, model, savedSnapshot, manualSaves, fieldErrors, Clear_Field_Errors, Focus_First_Field_Error, isDirty);
       var saving = optionsSave.saving;
       var saveMsg = optionsSave.saveMsg;
-      var saveOptions = optionsSave.saveOptions;
+      var ws = window.EvaApp.workspace({
+        cfg: cfg, sections: sections, model: model, snapshot: savedSnapshot, changedIds: changedIds, baseline: baseline, errors: fieldErrors,
+        saves: optionsSave, target: accordionSearchTarget, page: pageContent, active: active,
+        visible: Field_Row_Show, dependency: Dependency_Match_Group, dirty: isDirty,
+        navigate: function (id) { return openMenu(id) || selectTab(id); }, clear: function (id) { Clear_Field_Error(id, true); }
+      });
+      var saveOptions = function () { ws.requestSave(); };
 
       return {
         // 返回给模板的所有状态 / 方法统一集中在这里，便于审查模板依赖。
@@ -829,6 +805,7 @@
         searchQuery: searchQuery,
         searchInput: searchInput,
         searchResults: searchResults,
+        ws: ws, cursor: cursor, stepSearch: stepSearch, optionId: optionId,
         evaLangs: evaLangs,
         evaI18nState: evaI18nState,
         curLang: curLang,
@@ -996,7 +973,7 @@
     });
 
     // 注册 UI 库组件（Libs/）：供字段模板使用，如 <eva-select>
-    // 注：eva-modal / eva-drawer 等其余库目前是骨架，实现后在此各加一行 app.component 注册即可。
+    app.directive('eva-layer', window.EvaLayers.directive);
     if (window.EvaUI && window.EvaUI.Toast) {
       app.component('eva-toast', window.EvaUI.Toast);
     }

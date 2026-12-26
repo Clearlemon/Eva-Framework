@@ -4,6 +4,8 @@ namespace Eva\Framework;
 
 if (!defined('ABSPATH')) { exit; }
 
+require_once EVA_FW_DIR . 'includes/core/class-eva-preferences.php';
+
 /** Authenticated REST transport for framework operations and their legacy adapters. */
 class Rest extends \WP_REST_Controller
 {
@@ -30,7 +32,8 @@ class Rest extends \WP_REST_Controller
                 'post_type' => $text, 'taxonomy' => $text, 'role' => $text,
                 'hierarchical' => ['type' => 'boolean', 'default' => false],
             ]],
-            'eva_fw_save_options' => ['options', 'POST', [Data::class, 'request_save'], 'options', $option + ['values' => $object + ['required' => true]]],
+            'eva_fw_save_options' => ['options', 'POST', [Data::class, 'request_save'], 'options', $option + ['values' => $object + ['required' => true], 'revision' => $text]],
+            'eva_fw_option_history' => ['options/history', 'GET', [Option_Journal::class, 'history'], 'options', $option + ['history_id' => $text]],
             'eva_fw_builder_history' => ['builder/history', 'GET', [Builder\SaveHistory::class, 'request_get'], 'options', $option + ['field_id' => $text + ['required' => true], 'history_id' => $text]],
             'eva_fw_render_builder_preview' => ['builder/preview', 'POST', ['Eva', 'request_render_builder_preview'], 'manage_options', [
                 'value' => $object + ['required' => true], 'structure_values' => $object,
@@ -60,6 +63,11 @@ class Rest extends \WP_REST_Controller
             ]],
             'eva_fw_import_media_urls' => ['media/import', 'POST', [Admin\Fields\Media::class, 'request_import_urls'], 'upload_files', [
                 'urls' => ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uri'], 'minItems' => 1, 'maxItems' => 30, 'required' => true],
+            ]],
+            'eva_fw_preferences' => ['preferences/account', 'POST', [Preferences::class, 'request'], 'read', [
+                'scope' => $text + ['required' => true],
+                'option_id' => $text + ['default' => ''],
+                'changes' => ['type' => 'array', 'maxItems' => 100, 'items' => $object, 'default' => []],
             ]],
             'eva_fw_set_guide' => ['preferences/guide', 'POST', [Admin::class, 'request_set_guide'], 'manage_options', ['visible' => ['type' => 'string', 'enum' => ['0', '1'], 'required' => true]]],
             'eva_fw_set_floating' => ['preferences/floating', 'POST', [Admin::class, 'request_set_floating'], 'manage_options', ['enabled' => ['type' => 'string', 'enum' => ['0', '1'], 'required' => true]]],

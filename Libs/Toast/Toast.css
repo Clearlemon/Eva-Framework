@@ -1,4 +1,4 @@
-/* 顶部提示不占用布局空间，除关闭按钮外不拦截操作。 */
+/* 默认提示居中。角落提示以所在栏为定位基准，不占用布局空间。 */
 #eva-app .eva-toast-region {
   position: fixed;
   z-index: 1000100;
@@ -46,9 +46,55 @@
   pointer-events: auto;
 }
 #eva-app .eva-toast button:is(:hover, :focus-visible) { color: var(--eva-text); background: var(--eva-soft); }
+
+#eva-app .eva-toast-region[data-placement="corner"] {
+  position: relative;
+  inset: auto;
+  z-index: 45;
+  height: 0;
+  flex: none;
+}
+#eva-app .eva-toast-region[data-placement="corner"] .eva-toast {
+  position: absolute;
+  top: 12px;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  width: max-content;
+  max-width: min(408px, calc(100% - 28px));
+  box-sizing: border-box;
+  padding: 9px 13px;
+  gap: 9px;
+  border-color: var(--eva-border);
+  border-inline-start: 2px solid var(--toast-tone);
+  border-radius: var(--eva-radius);
+  box-shadow: 0 3px 12px rgb(15 23 42 / 8%);
+  pointer-events: auto;
+  text-wrap: pretty;
+}
+#eva-app .eva-toast-region[data-placement="corner"] .eva-toast-icon {
+  font-size: 18px;
+}
+#eva-app .eva-toast-copy { min-width: 0; }
+#eva-app .eva-toast-copy:has(strong) { font-size: 12px; font-weight: 400; color: var(--eva-text-sub); }
+#eva-app .eva-toast-copy strong { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 650; color: var(--eva-text); }
+#eva-app .eva-toast .eva-toast-action {
+  width: auto;
+  padding-inline: 10px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  color: var(--eva-primary);
+}
+#eva-app .eva-toast .eva-toast-action:is(:hover, :focus-visible) { color: var(--eva-primary-600); background: var(--eva-primary-050); }
+#eva-app .eva-toast .eva-toast-action:disabled { cursor: wait; color: var(--eva-text-sub); }
+#eva-app .eva-toast-region[data-placement="corner"] .eva-toast-leave-active,
+#eva-app .eva-toast-leave-active button { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   #eva-app .eva-toast-enter-active, #eva-app .eva-toast-leave-active { transition: opacity .18s ease, transform .22s ease; }
   #eva-app .eva-toast-enter-from, #eva-app .eva-toast-leave-to { opacity: 0; transform: translateY(-9px) scale(.97); }
+  #eva-app [data-placement="corner"] .eva-toast-enter-active { transition: transform .32s cubic-bezier(.2,.85,.24,1), opacity .16s ease; }
+  #eva-app [data-placement="corner"] .eva-toast-enter-from,
+  #eva-app [data-placement="corner"] .eva-toast-leave-to { transform: translateX(calc(100% + 24px)); }
   #eva-app .eva-toast[data-tone="info"] .eva-toast-icon { animation: eva-toast-spin .85s linear infinite; }
   #eva-app .eva-toast[data-tone="success"] .eva-toast-icon { animation: eva-toast-check .3s ease-out; }
   @keyframes eva-toast-spin { to { transform: rotate(360deg); } }

@@ -167,6 +167,129 @@
   color: var(--eva-primary);
 }
 
+/* 设置管理沿用主题色和明暗令牌，弹窗在构建器浮层之上打开。 */
+.eva-admin .eva-workspace-open { position: relative; }
+.eva-workspace-open b {
+  position: absolute; inset: -5px -5px auto auto; min-width: 16px; padding: 0 4px;
+  border-radius: 10px; background: var(--eva-primary); color: white; font: 600 11px/16px system-ui;
+}
+.eva-workspace-open b.is-warning { background: var(--eva-warning); }
+.eva-field-tools { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.eva-field-tools button {
+  display: grid; place-items: center; width: 23px; height: 23px; border: 0; padding: 0;
+  border-radius: 5px; background: transparent; color: var(--eva-text-mute); cursor: pointer;
+}
+.eva-field-tools button[aria-pressed="true"] { color: #bb811c; }
+.eva-field-tools button:hover { color: var(--eva-primary); background: var(--eva-soft); }
+.eva-modified .eva-field-title::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--eva-primary);
+}
+.eva-form-card .eva-field-row.eva-located { outline: 2px solid var(--eva-primary); outline-offset: 5px; border-radius: 5px; }
+.eva-search .eva-search-item[aria-selected="true"] { box-shadow: inset 3px 0 var(--eva-primary); background: var(--eva-primary-050); }
+.eva-search .eva-search-item .eva-search-parent { overflow: hidden; text-overflow: ellipsis; max-width: 42%; white-space: nowrap; }
+.eva-admin dialog.eva-workspace {
+  --workspace-space: 20px;
+  position: fixed; inset: 0; width: min(660px, 100vw - 28px); max-width: none; max-height: none;
+  margin: auto; padding: 0; border: 1px solid var(--eva-border); border-radius: var(--eva-radius);
+  background: var(--eva-surface); color: var(--eva-text); font-family: inherit; overflow: hidden;
+  box-shadow: var(--eva-shadow-menu);
+}
+.eva-workspace:not([open]) { display: none; }
+.eva-workspace::backdrop { background: rgb(12 21 32 / 32%); }
+.eva-workspace-inner {
+  display: flex; flex-direction: column; max-height: min(720px, 90dvh);
+  font-size: 13px; line-height: 1.55;
+}
+.eva-workspace-head, .eva-workspace-inner > footer, .eva-workspace-row, .eva-workspace-actions, .eva-workspace nav {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.eva-workspace-head, .eva-workspace-inner > footer {
+  flex: none; justify-content: space-between; padding: 12px var(--workspace-space);
+}
+.eva-workspace h2, .eva-workspace h3, .eva-workspace p { margin: 0; color: inherit; font: inherit; }
+.eva-workspace .eva-workspace-head { padding-bottom: 4px; }
+.eva-workspace h2 { display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 650; }
+.eva-workspace h2 i { font-size: 17px; color: var(--eva-primary); }
+.eva-workspace h3 { font-size: 13px; font-weight: 600; }
+.eva-workspace :is(p,small), .eva-workspace footer span { color: var(--eva-text-sub); font-size: 12px; }
+.eva-workspace button {
+  border: 1px solid var(--eva-border); padding: 5px 10px; border-radius: var(--eva-radius);
+  background: var(--eva-surface); color: var(--eva-text); cursor: pointer; font: inherit; font-size: 12px;
+}
+.eva-workspace button:disabled { cursor: not-allowed; opacity: .52; }
+.eva-workspace button:focus-visible { outline: 2px solid var(--eva-primary); outline-offset: -2px; }
+.eva-workspace button:where(:hover,:focus-visible):not(:disabled), .eva-workspace-actions button[aria-pressed="true"] {
+  color: var(--eva-primary); border-color: var(--eva-primary); background: var(--eva-primary-050);
+}
+.eva-workspace button.eva-commit { background: var(--eva-primary); color: var(--eva-on-primary); border-color: transparent; }
+.eva-workspace button.eva-commit:hover:not(:disabled) { background: var(--eva-primary-600); color: var(--eva-on-primary); }
+.eva-workspace :is(.eva-subtle,.eva-jump), .eva-workspace-head button, .eva-workspace-defaults button, .eva-workspace-warning button {
+  border: 0; background: transparent; color: var(--eva-text-sub);
+}
+.eva-workspace-head button { margin-inline-end: -5px; width: 30px; height: 30px; padding: 0; font-size: 17px; }
+.eva-workspace .eva-jump { white-space: normal; overflow-wrap: anywhere; text-align: left; color: var(--eva-text); padding-inline: 4px; }
+.eva-workspace .eva-recent { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.eva-workspace .eva-recent i { color: var(--eva-text-mute); }
+.eva-workspace .eva-warn { color: var(--eva-danger); }
+.eva-workspace nav {
+  flex: none; flex-wrap: nowrap; overflow-x: auto; padding-inline: calc(var(--workspace-space) - 7px);
+  gap: 8px; border-bottom: 1px solid var(--eva-border); scrollbar-width: thin;
+}
+.eva-workspace nav button {
+  position: relative; flex: none; padding: 0 10px; height: 40px; white-space: nowrap;
+  border: 0; background: transparent; border-radius: 0; font-size: 13px; font-weight: 550; color: var(--eva-text-sub);
+}
+.eva-workspace nav button:is(:hover,[aria-pressed="true"]) { background: transparent; color: var(--eva-primary); }
+.eva-workspace nav [aria-pressed="true"]::after {
+  content: ""; position: absolute; inset: auto 3px 0; height: 3px;
+  border-radius: 3px 3px 0 0; background: var(--eva-primary);
+}
+.eva-workspace nav b { margin-inline-start: 4px; font-size: 11px; }
+.eva-workspace-body {
+  display: flex; flex-direction: column; min-height: 0; padding: 16px var(--workspace-space); gap: 10px;
+  overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; scrollbar-width: thin;
+}
+.eva-workspace-body > * { flex-shrink: 0; }
+.eva-workspace-body > .eva-subtle { align-self: flex-start; }
+.eva-workspace-empty { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 106px; }
+.eva-workspace-empty i { font-size: 29px; line-height: 1.2; color: var(--eva-primary); }
+.eva-workspace-empty p { font-size: 13px; }
+.eva-workspace-defaults { gap: 4px; }
+.eva-workspace-defaults button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; }
+.eva-workspace-defaults i { font-size: 14px; }
+.eva-workspace-empty + .eva-workspace-defaults { justify-content: center; }
+.eva-workspace-warning {
+  display: flex; gap: 8px; align-items: center; font-size: 12px; padding: 6px 10px;
+  color: var(--eva-text); background: color-mix(in srgb, var(--eva-warning) 8%, var(--eva-surface));
+  border-inline-start: 2px solid var(--eva-warning);
+}
+.eva-workspace-warning i { color: var(--eva-warning); font-size: 16px; }
+.eva-workspace-warning button { margin-inline-start: auto; flex: none; color: var(--eva-primary); font-weight: 600; }
+.eva-workspace-inner > footer { border-top: 1px solid var(--eva-border); }
+.eva-workspace-row { justify-content: space-between; }
+.eva-workspace-row > :is(strong,.eva-jump) { flex: 1; min-width: 110px; overflow-wrap: anywhere; }
+.eva-workspace-row > strong small { display: block; font-weight: 400; }
+.eva-workspace-item { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); }
+.eva-workspace-item + .eva-workspace-item, .eva-workspace-row + .eva-workspace-row {
+  padding-top: 10px; border-top: 1px solid var(--eva-border);
+}
+.eva-workspace progress { accent-color: var(--eva-primary); width: 100%; height: 6px; }
+.eva-diff { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.eva-diff > div { border-radius: var(--eva-radius); background: var(--eva-soft); padding: 9px 12px; }
+.eva-diff > div:last-child { background: var(--eva-primary-050); }
+.eva-diff pre { background: transparent; margin: 4px 0 0; padding: 0; border: 0; max-height: 175px;
+  color: var(--eva-text); white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; font: 12px/1.6 ui-monospace, monospace; }
+@media (max-width: 620px) {
+  .eva-admin dialog.eva-workspace { --workspace-space: 12px; }
+  .eva-workspace nav { gap: 0; }
+  .eva-workspace nav button { padding-inline: 7px; font-size: 12px; }
+  .eva-workspace-defaults button { padding-inline: 4px; }
+  .eva-diff { grid-template-columns: minmax(0,1fr); }
+  .eva-workspace .eva-version strong { flex: 1 0 100%; }
+  .eva-workspace .eva-version button { flex: 1; }
+  .eva-field-tools button { width: 28px; height: 28px; }
+}
+
 /* Logo-side workspace switch changes navigation without replacing the open form. */
 #eva-app .eva-sb-logo .eva-logo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #eva-app .eva-sb-mode-switch { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; margin-left: auto; padding: 0; border: 1px solid var(--eva-border); border-radius: var(--eva-radius); background: var(--eva-soft); color: var(--eva-text); font: inherit; font-size: 14px; cursor: pointer; transition: color var(--eva-ease), background var(--eva-ease), border-color var(--eva-ease); }

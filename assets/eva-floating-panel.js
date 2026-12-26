@@ -162,3 +162,84 @@
     }
   };
 })();
+
+(function () {
+  'use strict';
+  const documents = new WeakMap();
+
+  // 每个文档独立管理焦点与滚动。原生 dialog 自己处理 Esc，避免误关下层面板。
+  function enter(el, close) {
+    const doc = el.ownerDocument, root = doc.documentElement;
+    let state = documents.get(doc);
+    if (!state) {
+      const stack = [];
+      const key = event => {
+        const top = stack[stack.length - 1];
+        if (!top || top.native || event.defaultPrevented || event.isComposing) return;
+        // 对话框内打开的媒体库仍是顶层，只有更新的子弹层才优先处理按键。
+        const inner = event.target.closest?.('.eva-floating-panel,dialog[open]');
+        if (inner && !inner.contains(top.el)) return;
+        if (event.key === 'Escape' && top.close) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          top.close();
+        } else if (event.key === 'Tab') {
+          const nodes = [...top.el.querySelectorAll('button:not(:disabled),[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]')]
+            .filter(n => n.tabIndex >= 0 && n.getClientRects().length);
+          const pos = nodes.indexOf(doc.activeElement);
+          if (pos < 0 || (event.shiftKey ? pos === 0 : pos === nodes.length - 1)) {
+            event.preventDefault();
+            (nodes[event.shiftKey ? nodes.length - 1 : 0] || top.el).focus();
+          }
+        }
+      };
+      const locked = [root, doc.body].flatMap(node => ['overflow-x', 'overflow-y'].map(name =>
+        [node, name, node.style.getPropertyValue(name), node.style.getPropertyPriority(name)]));
+      locked.forEach(([node, name]) => node.style.setProperty(name, 'hidden', 'important'));
+      doc.addEventListener('keydown', key, true);
+      state = { stack, key, locked };
+      documents.set(doc, state);
+    }
+    const entry = { el, close, native: el.tagName === 'DIALOG', prior: doc.activeElement };
+    state.stack.push(entry);
+    if (!entry.native) {
+      el.tabIndex = -1;
+      queueMicrotask(() => {
+        if (state.stack.at(-1) === entry && !el.contains(doc.activeElement)) {
+          (el.querySelector('[autofocus],input:not(:disabled):not([type=hidden])') || el).focus({ preventScroll: true });
+        }
+      });
+    }
+    return () => {
+      const top = state.stack.at(-1) === entry;
+      state.stack.splice(state.stack.indexOf(entry), 1);
+      if (!state.stack.length) {
+        doc.removeEventListener('keydown', state.key, true);
+        state.locked.forEach(([node, name, value, priority]) => node.style.setProperty(name, value, priority));
+        documents.delete(doc);
+      }
+      if (top && !entry.native && entry.prior?.isConnected) entry.prior.focus({ preventScroll: true });
+    };
+  }
+  const layers = new WeakMap();
+  window.EvaLayers = {
+    active(doc) { return !!documents.get(doc || document)?.stack.length; },
+    directive: {
+      mounted(el, binding) {
+        let release, observer;
+        const sync = () => {
+          if (el.tagName !== 'DIALOG' || el.open) {
+            if (!release) release = enter(el, binding.value);
+          } else if (release) { release(); release = null; }
+        };
+        if (el.tagName === 'DIALOG') {
+          observer = new MutationObserver(sync);
+          observer.observe(el, { attributes: true, attributeFilter: ['open'] });
+        }
+        sync();
+        layers.set(el, () => { observer?.disconnect(); release?.(); });
+      },
+      beforeUnmount(el) { layers.get(el)?.(); layers.delete(el); }
+    }
+  };
+})();

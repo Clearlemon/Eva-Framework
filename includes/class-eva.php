@@ -1087,6 +1087,9 @@ if (! class_exists('Eva')) {
         public static function runtime()
         {
             return [
+                'userId'          => get_current_user_id(),
+                'preferenceScope' => \Eva\Framework\Preferences::scope(),
+                'preferences'     => \Eva\Framework\Preferences::personal(),
                 'isAdmin'         => current_user_can('manage_options'),
                 'guideVisible'    => (get_option('eva_fw_guide_visible', '1') !== '0'),
                 'floatingEnabled' => (get_option('eva_fw_floating', '1') !== '0'),
@@ -1376,7 +1379,8 @@ if (! class_exists('Eva')) {
             $id         = $opt['option_id'];
             $registered = isset($opt['sections']) ? $opt['sections'] : [];
             $menu       = self::build_menu($opt, $registered);
-            $values     = \Eva\Framework\Csf_Compat::values_to_eva($registered, self::get_values($id));
+            $stored     = self::get_values($id);
+            $values     = \Eva\Framework\Csf_Compat::values_to_eva($registered, $stored);
             $field_ids  = static function ($sections) {
                 $ids = [];
                 foreach ($sections as $section) {
@@ -1386,7 +1390,7 @@ if (! class_exists('Eva')) {
                 }
                 return array_values(array_unique($ids));
             };
-            $save_groups = [['optionId' => $id, 'fieldIds' => $field_ids($registered)]];
+            $save_groups = [\Eva\Framework\Option_Journal::group($id, $registered, $stored)];
             // 合并展示层，保存仍使用各容器原 schema 和权限，不把演示字段写进主题配置。
             foreach ($opt['embedded_options'] ?? [] as $embedded_id) {
                 $embedded = self::get_resolved($embedded_id);
@@ -1395,8 +1399,9 @@ if (! class_exists('Eva')) {
                 if (array_intersect($field_ids($registered), $field_ids($extra))) { continue; }
                 $registered = array_merge($registered, $extra);
                 $menu = array_merge($menu, self::build_menu($embedded, $extra));
-                $values = array_merge($values, \Eva\Framework\Csf_Compat::values_to_eva($extra, self::get_values($embedded_id)));
-                $save_groups[] = ['optionId' => $embedded_id, 'fieldIds' => $field_ids($extra)];
+                $other = self::get_values($embedded_id);
+                $values = array_merge($values, \Eva\Framework\Csf_Compat::values_to_eva($extra, $other));
+                $save_groups[] = \Eva\Framework\Option_Journal::group($embedded_id, $extra, $other);
             }
             $menu       = self::order_menu_styles($menu);
             $sections   = self::prepare_sections($registered);
@@ -1405,6 +1410,7 @@ if (! class_exists('Eva')) {
                 'menu'              => $menu,
                 'managementMenu'    => self::management_menu($opt, $registered),
                 'saveGroups'        => $save_groups,
+                'workspaceOwner'    => get_current_blog_id() . ':' . get_current_user_id() . ':' . get_stylesheet(),
                 'sections'          => $sections,
                 'optionId'          => $id,
                 'dependencySources' => \Eva\Framework\Admin\Dependency::dependency_sources($sections),
@@ -2765,7 +2771,7 @@ if (! class_exists('Eva')) {
                 ],
                 'app' => [
                     'iconfont', 'appearance', 'guide-content', 'guide-navigation', 'field-dependencies',
-                    'field-code', 'field-motion', 'save-options', 'template',
+                    'field-code', 'field-motion', 'save-options', 'workspace', 'workspace-template', 'template',
                 ],
             ];
             $scripts = [];

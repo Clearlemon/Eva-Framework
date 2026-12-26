@@ -7,6 +7,8 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+require_once __DIR__ . '/class-eva-option-journal.php';
+
 /**
  * Eva 字段数据层（MVP）。
  *
@@ -62,10 +64,36 @@ class Data
             return \Eva\Framework\Rest::error(['msg' => 'forbidden'], 403);
         }
 
-        // 4) 解析前端提交的值（JSON 字符串 → 关联数组）；非数组一律视为空，保证后续遍历安全。
+        $database = $opt['database'] ?? 'option';
+        $release = Option_Journal::acquire($option_id, $database === 'network' && is_multisite());
+        if (!$release) {
+            return Rest::error(['message' => '另一窗口正在保存，请稍后重试'], 423);
+        }
+        try {
+            $stored = Option_Journal::fresh_values($option_id, $database);
+            $revision = Option_Journal::revision($stored);
+            // 兼容此前的独立 AJAX 调用方；新版设置页每次提交都携带版本。
+            if (isset($input['revision']) && (string) $input['revision'] !== $revision) {
+                $group = Option_Journal::group($option_id, $opt['sections'], $stored);
+                $values = Csf_Compat::values_to_eva($opt['sections'], $stored);
+                return Rest::error([
+                    'message' => '其他窗口已保存新版设置，请先核对差异',
+                    'revision' => $revision,
+                    'values' => array_intersect_key($values, array_flip($group['fieldIds'])),
+                ], 409);
+            }
+            return self::save_values($input, $option_id, $opt, $stored);
+        } finally {
+            $release();
+        }
+    }
+
+    private static function save_values($input, $option_id, $opt, $stored)
+    {
+        // 不允许损坏的请求被当成清空整个容器。
         $raw = \Eva\Framework\Rest::decode($input['values'] ?? []);
-        if (! is_array($raw)) {
-            $raw = [];
+        if (!is_array($raw) || (!$raw && !empty($opt['sections']))) {
+            return Rest::error(['message' => '未收到有效设置，原值未修改'], 400);
         }
 
         // 5) 保存前做字段级校验。与 CSF 同语义：校验失败不阻断整次保存，
@@ -92,7 +120,7 @@ class Data
 
         // 8) 落库：整组以 option_id 为键保存。存到哪里由设置页的 database 参数决定
         //    （默认 wp_options，与 CSF 的 serialize 行为一致；还支持 transient / theme_mod / network）。
-        $history_before = Csf_Compat::values_to_eva($opt['sections'], \Eva::get_values($option_id));
+        $history_before = Csf_Compat::values_to_eva($opt['sections'], $stored);
         \Eva::write_stored($option_id, $clean);
         // 值未改变时 WordPress 也可能返回 false，回读确认后再通知前端。
         if (\Eva::read_stored($option_id) !== $clean) {
@@ -106,6 +134,8 @@ class Data
         //    errors 非空表示「已保存，但这几个字段被还原了」，前端据此标红并定位，不再当作整次保存失败。
         $response = ['values' => Csf_Compat::values_to_eva($opt['sections'], $clean)];
         \Eva\Framework\Builder\SaveHistory::record_options($option_id, $opt['sections'], $history_before, $response['values']);
+        $response['revision'] = Option_Journal::revision($clean);
+        Option_Journal::record($option_id, $opt['sections'], $history_before, $response['values']);
         if (! empty($errors)) {
             $response['errors'] = $errors;
         }
